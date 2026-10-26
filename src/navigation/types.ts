@@ -7,7 +7,8 @@ export type OnboardingStackParamList = {
   Welcome: { skipCurtain?: boolean } | undefined;
   Menu: undefined;
   MenuPlay: undefined;
-  Store: undefined;
+  /** `donate`: run "Support the dev" as soon as the store opens (Profile's "Support the game"). */
+  Store: { donate?: boolean } | undefined;
   Profile: undefined;
   Referral: undefined;
   /** The rulebook; `mode` picks the steps for the game type chosen on the menu. */
@@ -19,8 +20,6 @@ export type OnboardingStackParamList = {
   DevMultiplayerLab: undefined;
   /** __DEV__ only — button + background visual lab. */
   DevButtonLab: undefined;
-  /** __DEV__ only — font preview lab. Shows a QuestionScreen mock with the given font. */
-  DevFontPreview: { fontFamily: string; label: string };
 };
 
 export type CreateGameStackParamList = {
@@ -41,19 +40,17 @@ export type GameStackParamList = {
   Results: undefined;
   VoteNow: { voterIndex: number };
   Vote: { voterIndex: number };
-  VoteResults: undefined;
   PreReveal: undefined;
   Reveal: undefined;
   LivesReveal: undefined;
-  /** Multiplayer elimination cinematic; `gameOver` → then Winner. */
+  /** Multiplayer elimination: the death cinematic, then the live feed of the rest of the game. */
   PlayerDeath: {
-    variant: "continue" | "gameOver";
+    variant: "continue";
     deadPlayerId: string;
   };
   Winner: undefined;
   DeathMatch: undefined;
   Round: undefined;
-  Standings: undefined;
 };
 
 export type RootStackParamList = {

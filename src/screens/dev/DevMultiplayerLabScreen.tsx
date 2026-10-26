@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, View, StyleSheet } from "react-native";
 import {
   CompositeNavigationProp,
@@ -34,27 +34,25 @@ import {
   seedResultsBonusScreen,
   seedRoundBonusScreen,
   seedPlayerDeathContinue,
-  seedPlayerDeathGameOver,
   seedPlayerDeathWatchDemo,
   seedPreReveal,
   getRandomDevQuestionPair,
   seedQuestionScreenWithTexts,
   seedResultsScreen,
   seedResultsScreenOfType,
+  seedResultsScreenWithHeroes,
   seedRevealLose,
   seedRevealWin,
   seedRoundScreen,
-  seedStandingsScreen,
   seedVoteNow,
   seedVoteScreen,
   seedWinnerCelebration,
-  seedWinnerEliminatedOnline,
   seedDeathMatchLocal,
   seedDeathMatchOnline,
   seedDeathMatchWinnerSingle,
   seedDeathMatchWinnerTie,
-  seedHeroButtonsGroup1,
-  seedHeroButtonsGroup2,
+  heroButtonGroups,
+  seedHeroButtons,
   seedOnlineSpectatorQuestion,
   seedOnlineSpectatorVote,
 } from "../../dev/seedDevMultiplayerLab";
@@ -96,6 +94,16 @@ export default function DevMultiplayerLabScreen() {
     setHeroPickerVisible(false);
   }, []);
 
+  /** Several heroes at once (who answers on the results screen). */
+  const [multiPick, setMultiPick] = useState<{
+    action: (ids: string[]) => void;
+    min: number;
+    max: number;
+  } | null>(null);
+  /** Opens the hero grid for `count` picks (or min–max), then runs `action`. */
+  const pickHeroes = (min: number, max: number, action: (ids: string[]) => void) =>
+    setMultiPick({ action, min, max });
+
   const handleHeroPickerClose = useCallback(() => {
     pendingHeroAction.current = null;
     setHeroPickerVisible(false);
@@ -104,6 +112,9 @@ export default function DevMultiplayerLabScreen() {
   useEffect(() => {
     void useHeroesStore.getState().loadHeroes();
   }, []);
+  // Rebuilt when the heroes load or change.
+  const heroes = useHeroesStore((s) => s.heroes);
+  const heroGroups = useMemo(() => heroButtonGroups(), [heroes]);
 
   // The lab is always silent, however it was reached (opened from the menu or
   // returned to from a game screen): everything is stopped. Nothing is resumed
@@ -134,11 +145,26 @@ export default function DevMultiplayerLabScreen() {
     useState<QuestionTypeApi | null>(null);
   const [baseQuestionText, setBaseQuestionText] = useState("");
   const [oddQuestionText, setOddQuestionText] = useState("");
+  /** Heroes picked to answer (empty = the three sample players). */
+  const [questionHeroIds, setQuestionHeroIds] = useState<string[]>([]);
 
   const openQuestionPrompt = (type: QuestionTypeApi) => {
     setBaseQuestionText("");
     setOddQuestionText("");
+    setQuestionHeroIds([]);
     setQuestionPromptType(type);
+  };
+
+  /** The prompt to reopen once the hero grid closes (picked or cancelled). */
+  const reopenPromptRef = useRef<QuestionTypeApi | null>(null);
+
+  /** Two modals can't be open at once: close the prompt, pick, then reopen it. */
+  const pickQuestionHeroes = () => {
+    const type = questionPromptType;
+    if (!type) return;
+    reopenPromptRef.current = type;
+    setQuestionPromptType(null);
+    setTimeout(() => pickHeroes(3, 10, (ids) => setQuestionHeroIds(ids)), 350);
   };
 
   /** Opens the question screen; empty fields fall back to a random pair. */
@@ -154,7 +180,7 @@ export default function DevMultiplayerLabScreen() {
         };
     setQuestionPromptType(null);
     go(
-      () => seedQuestionScreenWithTexts(type, texts, asImpostor),
+      () => seedQuestionScreenWithTexts(type, texts, asImpostor, questionHeroIds),
       "Question",
       { playerIndex: 0 },
     );
@@ -176,14 +202,14 @@ export default function DevMultiplayerLabScreen() {
 
   const rows: Row[] = [
     {
-      label: "Create — Players number",
+      label: "Create - Players number",
       onPress: () => {
         useGameStore.getState().reset();
         navigation.navigate("CreateGame", { screen: "PlayersNumber" } as never);
       },
     },
     {
-      label: "Create — HeroPicker (slot 1 · 5 players)",
+      label: "Create - HeroPicker (slot 1 · 5 players)",
       onPress: () =>
         goCreate(
           () => seedCreateGameHeroPickerFlow(5),
@@ -192,7 +218,7 @@ export default function DevMultiplayerLabScreen() {
         ),
     },
     {
-      label: "Create — HeroPicker (slot 2 · 5 players)",
+      label: "Create - HeroPicker (slot 2 · 5 players)",
       onPress: () =>
         goCreate(
           () => seedCreateGameHeroPickerFlow(5),
@@ -201,7 +227,7 @@ export default function DevMultiplayerLabScreen() {
         ),
     },
     {
-      label: "Create — HeroPicker (slot 3 · 5 players)",
+      label: "Create - HeroPicker (slot 3 · 5 players)",
       onPress: () =>
         goCreate(
           () => seedCreateGameHeroPickerFlow(5),
@@ -210,7 +236,7 @@ export default function DevMultiplayerLabScreen() {
         ),
     },
     {
-      label: "Create — HeroPicker (slot 1 · 8 players)",
+      label: "Create - HeroPicker (slot 1 · 8 players)",
       onPress: () =>
         goCreate(
           () => seedCreateGameHeroPickerFlow(8),
@@ -220,68 +246,75 @@ export default function DevMultiplayerLabScreen() {
     },
     // Question screens first ask which texts to show (or pick random ones).
     {
-      label: "Question — pick",
+      label: "Question - pick",
       onPress: () => openQuestionPrompt("pick"),
     },
     {
-      label: "Question — number",
+      label: "Question - number",
       onPress: () => openQuestionPrompt("number"),
     },
     {
-      label: "Question — rate",
+      label: "Question - rate",
       onPress: () => openQuestionPrompt("rate"),
     },
     {
-      label: "Question — input",
+      label: "Question - input",
       onPress: () => openQuestionPrompt("input"),
     },
     {
-      label: "Pass device — gameplay (holder 0)",
+      label: "Pass device - gameplay (holder 0)",
       onPress: () =>
         go(seedPassDeviceGameplay, "PassDeviceGameplay", { playerIndex: 0 }),
     },
     {
-      label: "Pass device — gameplay (holder 1)",
+      label: "Pass device - gameplay (holder 1)",
       onPress: () =>
         go(seedPassDeviceGameplay, "PassDeviceGameplay", { playerIndex: 1 }),
     },
     {
-      label: "Pass device — gameplay (holder 2)",
+      label: "Pass device - gameplay (holder 2)",
       onPress: () =>
         go(seedPassDeviceGameplay, "PassDeviceGameplay", { playerIndex: 2 }),
     },
     {
-      label: "Vote Now — voter 0",
+      label: "Vote Now - voter 0",
       onPress: () => go(seedVoteScreen, "VoteNow", { voterIndex: 0 }),
     },
     {
-      label: "Vote Now — voter 1",
+      label: "Vote Now - voter 1",
       onPress: () => go(seedVoteScreen, "VoteNow", { voterIndex: 1 }),
     },
     {
-      label: "Vote Now — voter 2",
+      label: "Vote Now - voter 2",
       onPress: () => go(seedVoteScreen, "VoteNow", { voterIndex: 2 }),
     },
     {
-      label: "Results — pick (answers revealed)",
+      label: "Results - pick (answers revealed)",
       onPress: () => go(seedResultsScreen, "Results"),
     },
     {
-      label: "Results — bonus (round 5)",
+      label: "Results - bonus (round 5)",
       onPress: () => go(seedResultsBonusScreen, "Results"),
     },
     {
-      label: "Results — number (answers revealed)",
+      label: "Results - number (answers revealed)",
       onPress: () =>
         go(() => seedResultsScreenOfType("number"), "Results"),
     },
     {
-      label: "Results — rate (answers revealed)",
+      label: "Results - number: pick who answers",
+      onPress: () =>
+        pickHeroes(3, 10, (ids) =>
+          go(() => seedResultsScreenWithHeroes("number", ids), "Results"),
+        ),
+    },
+    {
+      label: "Results - rate (answers revealed)",
       onPress: () =>
         go(() => seedResultsScreenOfType("rate"), "Results"),
     },
     {
-      label: "Results — input (answers revealed)",
+      label: "Results - input (answers revealed)",
       onPress: () =>
         go(() => seedResultsScreenOfType("input"), "Results"),
     },
@@ -318,7 +351,7 @@ export default function DevMultiplayerLabScreen() {
       onPress: () => go(seedLivesRevealScreen, "LivesReveal"),
     },
     {
-      label: "Player death — continue",
+      label: "Player death - continue",
       onPress: () =>
         openHeroPicker((heroId) =>
           go(() => seedPlayerDeathContinue(heroId), "PlayerDeath", {
@@ -328,35 +361,24 @@ export default function DevMultiplayerLabScreen() {
         ),
     },
     {
-      label: "Player death — game over",
-      onPress: () =>
-        go(seedPlayerDeathGameOver, "PlayerDeath", {
-          variant: "gameOver",
-          deadPlayerId: DEV_IDS.p2,
-        }),
-    },
-    {
-      label: "Player death — watch feed (auto events)",
+      label: "Player death - watch feed (auto events)",
       onPress: () =>
         go(seedPlayerDeathWatchDemo, "PlayerDeath", {
           variant: "continue",
           deadPlayerId: DEV_IDS.local,
         }),
     },
+    // Every hero and outfit, ten per group (new ones appear by themselves).
+    ...heroGroups.map((group, i) => ({
+      label: `Hero buttons - group ${i + 1} (${group.ids.length}: ${group.names[0]} → ${group.names[group.names.length - 1]})`,
+      onPress: () => go(() => seedHeroButtons(group.ids), "Vote", { voterIndex: 0 }),
+    })),
     {
-      label: "Hero buttons — group 1 (10 heroes: Vanessa → Dad GPT)",
-      onPress: () => go(seedHeroButtonsGroup1, "Vote", { voterIndex: 0 }),
-    },
-    {
-      label: "Hero buttons — group 2 (8 heroes: Screena → Dr. Wrong)",
-      onPress: () => go(seedHeroButtonsGroup2, "Vote", { voterIndex: 0 }),
-    },
-    {
-      label: "Online wait — spectator (eliminated, answers phase)",
+      label: "Online wait - spectator (eliminated, answers phase)",
       onPress: () => go(seedOnlineSpectatorQuestion, "Question", { playerIndex: 0 }),
     },
     {
-      label: "Online wait — spectator (eliminated, votes phase)",
+      label: "Online wait - spectator (eliminated, votes phase)",
       onPress: () => go(seedOnlineSpectatorVote, "Vote", { voterIndex: 0 }),
     },
     {
@@ -364,122 +386,58 @@ export default function DevMultiplayerLabScreen() {
       onPress: () => go(seedDeathMatchLocal, "DeathMatch"),
     },
     {
-      label: "Deathmatch (online — each player's own phone)",
+      label: "Deathmatch (local) - pick the 2 heroes",
+      onPress: () =>
+        pickHeroes(2, 2, ([a, b]) =>
+          go(() => seedDeathMatchLocal([a, b]), "DeathMatch"),
+        ),
+    },
+    {
+      label: "Deathmatch (online - each player's own phone)",
       onPress: () => go(seedDeathMatchOnline, "DeathMatch"),
     },
     {
-      label: "Deathmatch winner — single",
+      label: "Deathmatch (online) - pick the 2 heroes",
+      onPress: () =>
+        pickHeroes(2, 2, ([a, b]) =>
+          go(() => seedDeathMatchOnline([a, b]), "DeathMatch"),
+        ),
+    },
+    {
+      label: "Deathmatch winner - single",
       onPress: () => go(seedDeathMatchWinnerSingle, "Winner"),
     },
     {
-      label: "Deathmatch winner — tie",
+      label: "Deathmatch winner - single, pick winner + loser",
+      onPress: () =>
+        pickHeroes(2, 2, ([a, b]) =>
+          go(() => seedDeathMatchWinnerSingle([a, b]), "Winner"),
+        ),
+    },
+    {
+      label: "Deathmatch winner - tie",
       onPress: () => go(seedDeathMatchWinnerTie, "Winner"),
+    },
+    {
+      label: "Deathmatch winner - tie, pick the 2 heroes",
+      onPress: () =>
+        pickHeroes(2, 2, ([a, b]) =>
+          go(() => seedDeathMatchWinnerTie([a, b]), "Winner"),
+        ),
     },
     {
       label: "Winner (celebration)",
       onPress: () => openHeroPicker((heroId) => go(() => seedWinnerCelebration(heroId), "Winner")),
     },
     {
-      label: "Winner — eliminated (online UI)",
-      onPress: () => go(seedWinnerEliminatedOnline, "Winner"),
-    },
-    {
       label: "Round (normal)",
       onPress: () => go(seedRoundScreen, "Round"),
     },
     {
-      label: "Round — bonus (display 5)",
+      label: "Round - bonus (display 5)",
       onPress: () => go(seedRoundBonusScreen, "Round"),
     },
-    {
-      label: "Standings",
-      onPress: () => go(seedStandingsScreen, "Standings"),
-    },
-    {
-      label: "Vote results (placeholder)",
-      onPress: () => {
-        seedDevLabBase();
-        navigation.navigate("Game", { screen: "VoteResults" } as never);
-      },
-    },
 
-    // FONT LAB
-    {
-      label: "Font — SeymourOne (current)",
-      onPress: () => navigation.navigate("DevFontPreview", { fontFamily: "SeymourOne-Regular", label: "SeymourOne Regular (current)" }),
-    },
-    {
-      label: "Font — Alumni Sans Collegiate One",
-      onPress: () => navigation.navigate("DevFontPreview", { fontFamily: "AlumniSansCollegiateOne-Regular", label: "Alumni Sans Collegiate One" }),
-    },
-    {
-      label: "Font — Hachi Maru Pop",
-      onPress: () => navigation.navigate("DevFontPreview", { fontFamily: "HachiMaruPop-Regular", label: "Hachi Maru Pop" }),
-    },
-    {
-      label: "Font — Onest Bold",
-      onPress: () => navigation.navigate("DevFontPreview", { fontFamily: "Onest-Bold", label: "Onest Bold" }),
-    },
-    {
-      label: "Font — Onest ExtraBold",
-      onPress: () => navigation.navigate("DevFontPreview", { fontFamily: "Onest-ExtraBold", label: "Onest ExtraBold" }),
-    },
-    {
-      label: "Font — Onest Black",
-      onPress: () => navigation.navigate("DevFontPreview", { fontFamily: "Onest-Black", label: "Onest Black" }),
-    },
-    {
-      label: "Font — Oi",
-      onPress: () => navigation.navigate("DevFontPreview", { fontFamily: "Oi-Regular", label: "Oi Regular" }),
-    },
-    {
-      label: "Font — Overpass Bold",
-      onPress: () => navigation.navigate("DevFontPreview", { fontFamily: "Overpass-Bold", label: "Overpass Bold" }),
-    },
-    {
-      label: "Font — Overpass ExtraBold",
-      onPress: () => navigation.navigate("DevFontPreview", { fontFamily: "Overpass-ExtraBold", label: "Overpass ExtraBold" }),
-    },
-    {
-      label: "Font — Pacifico",
-      onPress: () => navigation.navigate("DevFontPreview", { fontFamily: "Pacifico-Regular", label: "Pacifico" }),
-    },
-    {
-      label: "Font — Sofia Sans Condensed Bold",
-      onPress: () => navigation.navigate("DevFontPreview", { fontFamily: "SofiaSansExtraCondensed-Bold", label: "Sofia Sans Extra Condensed Bold" }),
-    },
-    {
-      label: "Font — Sofia Sans Condensed ExtraBold",
-      onPress: () => navigation.navigate("DevFontPreview", { fontFamily: "SofiaSansExtraCondensed-ExtraBold", label: "Sofia Sans Extra Condensed ExtraBold" }),
-    },
-    {
-      label: "Font — Sofia Sans Condensed Black",
-      onPress: () => navigation.navigate("DevFontPreview", { fontFamily: "SofiaSansExtraCondensed-Black", label: "Sofia Sans Extra Condensed Black" }),
-    },
-    {
-      label: "Font — Stalinist One",
-      onPress: () => navigation.navigate("DevFontPreview", { fontFamily: "StalinistOne-Regular", label: "Stalinist One" }),
-    },
-    {
-      label: "Font — Tektur Bold",
-      onPress: () => navigation.navigate("DevFontPreview", { fontFamily: "Tektur-Bold", label: "Tektur Bold" }),
-    },
-    {
-      label: "Font — Tektur ExtraBold",
-      onPress: () => navigation.navigate("DevFontPreview", { fontFamily: "Tektur-ExtraBold", label: "Tektur ExtraBold" }),
-    },
-    {
-      label: "Font — Tektur Black",
-      onPress: () => navigation.navigate("DevFontPreview", { fontFamily: "Tektur-Black", label: "Tektur Black" }),
-    },
-    {
-      label: "Font — Yanone Kaffeesatz SemiBold",
-      onPress: () => navigation.navigate("DevFontPreview", { fontFamily: "YanoneKaffeesatz-SemiBold", label: "Yanone Kaffeesatz SemiBold" }),
-    },
-    {
-      label: "Font — Yanone Kaffeesatz Bold",
-      onPress: () => navigation.navigate("DevFontPreview", { fontFamily: "YanoneKaffeesatz-Bold", label: "Yanone Kaffeesatz Bold" }),
-    },
   ];
 
   return (
@@ -511,7 +469,7 @@ export default function DevMultiplayerLabScreen() {
               Multiplayer screen lab
             </CustomText>
             <CustomText variant="p-small" className="text-white/80 mb-4">
-              Create — opens the real CreateGame stack (Players number, HeroPicker).
+              Create - opens the real CreateGame stack (Players number, HeroPicker).
               Multiplayer rows seed a fake session (3× Silent Vanessa, LOCAL unless
               noted). No server. Use “Exit lab” on game screens to return here. Vote
               Results is a stub.
@@ -549,12 +507,26 @@ export default function DevMultiplayerLabScreen() {
         onClose={handleHeroPickerClose}
         onSelect={handleHeroSelected}
       />
+      <DevHeroPickerModal
+        visible={multiPick !== null}
+        onClose={() => {
+          setMultiPick(null);
+          const type = reopenPromptRef.current;
+          if (type) {
+            reopenPromptRef.current = null;
+            setTimeout(() => setQuestionPromptType(type), 350);
+          }
+        }}
+        onSelectMany={(ids) => multiPick?.action(ids)}
+        minMany={multiPick?.min}
+        maxMany={multiPick?.max}
+      />
 
       {/* Texts for the question screen: what everyone sees and what the impostor sees. */}
       <CamSheet
         visible={questionPromptType !== null}
         onClose={() => setQuestionPromptType(null)}
-        title={`Question — ${questionPromptType ?? ""}`}
+        title={`Question - ${questionPromptType ?? ""}`}
         closeLabel="Close"
       >
         <View style={styles.promptField}>
@@ -575,6 +547,15 @@ export default function DevMultiplayerLabScreen() {
             placeholder="Leave empty for a random one"
           />
         </View>
+        <CamButton
+          title={
+            questionHeroIds.length
+              ? `Who answers: ${questionHeroIds.length} heroes (change)`
+              : "Pick who answers"
+          }
+          variant="secondary"
+          onPress={pickQuestionHeroes}
+        />
         <View style={styles.promptRow}>
           <CamButton
             title="Open as player"
@@ -589,7 +570,7 @@ export default function DevMultiplayerLabScreen() {
           />
         </View>
         <CamButton
-          title="Skip — random questions"
+          title="Skip - random questions"
           variant="secondary"
           onPress={() => openQuestionScreen(false, true)}
         />

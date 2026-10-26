@@ -82,6 +82,7 @@ import { usePlateModalCardWidth } from "../components/modals/usePlateModalCardWi
 import { useEntitlements, useRefreshEntitlementsOnMount } from "../store/useEntitlements";
 import {
   onlineCapacityBase,
+  onlineRoomMax,
   PLAYER_LIMITS,
   type LockReason,
 } from "../game/playerLimits";
@@ -115,7 +116,9 @@ export default function OnlineHostScreen() {
   // Places: 6 (10 with Premium), +1 per player bringing a perk, never above 10.
   const capacityBase = onlineCapacityBase(tier);
   const [capacity, setCapacity] = useState(
-    Math.min(PLAYER_LIMITS.online.max, capacityBase + (hasOnlinePerk ? 1 : 0)),
+    tier === "EXPERT"
+      ? PLAYER_LIMITS.online.maniac
+      : Math.min(PLAYER_LIMITS.online.max, capacityBase + (hasOnlinePerk ? 1 : 0)),
   );
   const [lockedSlot, setLockedSlot] = useState<LockReason | null>(null);
   const navigation = useNavigation<Nav>();
@@ -192,7 +195,10 @@ export default function OnlineHostScreen() {
   const [showRoomEndedModal, setShowRoomEndedModal] = useState(false);
   const [showStartTransition, setShowStartTransition] = useState(false);
   const startGameAfterTransitionRef = useRef<(() => void) | null>(null);
-  const SLOT_MAX = PLAYER_LIMITS.online.max;
+  /** Animated slots for the largest room (a Maniac host's 18). */
+  const SLOT_MAX = PLAYER_LIMITS.online.maniac;
+  /** Places shown in this lobby: 10, or 18 for a Maniac host. */
+  const roomMax = onlineRoomMax(tier);
   const slotScale = useRef(
     Array.from({ length: SLOT_MAX }, () => new Animated.Value(1)),
   ).current;
@@ -491,13 +497,17 @@ export default function OnlineHostScreen() {
       return;
     }
     const sessionLang = normalizeLanguage(i18n.language) ?? "en";
+    // Maniac Package host: everyone in the room may pick any hero.
+    const allHeroes = tier === "EXPERT";
     startGameAfterTransitionRef.current = () => {
       setOnlineSessionLanguage(sessionLang);
       prepareOnlineGameFromLobby(count);
+      useGameStore.getState().setOnlineAllHeroes(allHeroes);
       sendMultiplayerRelay({
         type: LOBBY_START_MESSAGE_TYPE,
         playerCount: count,
         language: sessionLang,
+        allHeroes,
       });
       navigation.navigate("HeroPicker", { index: 1 });
     };
@@ -509,6 +519,7 @@ export default function OnlineHostScreen() {
     prepareOnlineGameFromLobby,
     setOnlineSessionLanguage,
     t,
+    tier,
   ]);
 
   const copyCode = useCallback(async () => {
@@ -1041,7 +1052,7 @@ export default function OnlineHostScreen() {
                         <View className="flex-row flex-wrap gap-2 justify-center">
                           {Array.from({
                             // Every place up to 10: taken, open, or locked.
-                            length: Math.max(SLOT_MAX, participantCount),
+                            length: Math.max(roomMax, participantCount),
                           }).map((_, i) => {
                             const active = i < participantCount;
                             const locked = !active && i >= capacity;

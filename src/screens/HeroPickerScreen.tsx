@@ -133,6 +133,7 @@ import { isUnlockedFor, unlockOf } from "../game/unlocks";
 import { purchaseItem } from "../services/purchases";
 import OutfitToggle from "./HeroPicker/OutfitToggle";
 import UnlockSheet from "./HeroPicker/UnlockSheet";
+import UnlockCelebration from "./HeroPicker/UnlockCelebration";
 import { openStoreOverlay } from "../navigation/openStoreOverlay";
 
 const AnimatedImage = Animated.createAnimatedComponent(Image);
@@ -179,6 +180,8 @@ export default function HeroPickerScreen() {
   const beginOnlineFinalQuoteAfterNameRef = useRef((hero: ICharacter) => {});
 
   const [showConfetti, setShowConfetti] = useState(false);
+  /** A purchase was just unlocked: the full-screen reveal with this picture. */
+  const [celebration, setCelebration] = useState<{ image: ICharacter["main_image"] } | null>(null);
   const [showRound1Transition, setShowRound1Transition] = useState(false);
   const [showRound1Content, setShowRound1Content] = useState(false);
   const [waitingRound1Players, setWaitingRound1Players] = useState(false);
@@ -233,6 +236,10 @@ export default function HeroPickerScreen() {
   );
   /** Bought in this session in demo mode (never saved, never sent). */
   const demoUnlockedIds = useDemoUnlocks((s) => s.ids);
+  /** Online with a Maniac Package host: every hero and outfit is open to everyone. */
+  const onlineAllHeroes = useGameStore(
+    (s) => s.mode === "ONLINE" && s.onlineAllHeroes === true,
+  );
   /** The look on screen per hero: a skin id, or undefined for the classic look. */
   const [skinByHero, setSkinByHero] = useState<Record<string, string | undefined>>({});
   /** The look the player locked in with their hero (sent with the claim). */
@@ -312,7 +319,6 @@ export default function HeroPickerScreen() {
     });
     return order.map((id) => byId[id]).filter(Boolean);
   }, [heroes, taken, unlockedIds]);
-  const lockAnimMapRef = useRef<Record<string, () => void>>({});
   const heroScale = useRef(new Animated.Value(1)).current;
 
   const [idx, setIdx] = useState(0);
@@ -343,6 +349,12 @@ export default function HeroPickerScreen() {
       userUnlockedCharacterIds.forEach((id) => next.add(id));
       // Bought in this session in demo mode.
       demoUnlockedIds.forEach((id) => next.add(id));
+      if (onlineAllHeroes) {
+        heroes.forEach((h) => {
+          next.add(h.id);
+          (h.skins ?? []).forEach((s) => next.add(s.id));
+        });
+      }
       return next;
     });
 
@@ -350,7 +362,7 @@ export default function HeroPickerScreen() {
     if (userChanged) {
       orderedHeroIdsRef.current = null;
     }
-  }, [heroes, userUnlockedCharacterIds, userId, demoUnlockedIds]);
+  }, [heroes, userUnlockedCharacterIds, userId, demoUnlockedIds, onlineAllHeroes]);
 
   const viewingHeroIdRef = useRef<string | null>(null);
   useEffect(() => {
@@ -1347,8 +1359,8 @@ export default function HeroPickerScreen() {
       return false;
     }
     setUnlockSheetOpen(false);
-    // The padlock breaks open, then the celebration.
-    lockAnimMapRef.current[displayHero.id]?.();
+    // The screen dims, the padlock opens over the hero, the light bursts out.
+    setCelebration({ image: shownHero.main_image });
     return true;
   };
 
@@ -1449,6 +1461,16 @@ export default function HeroPickerScreen() {
                     : () => openStoreOverlay(navigation)
                 }
               />
+              {celebration && (
+                <UnlockCelebration
+                  image={celebration.image}
+                  onOpen={() => {
+                    setShowConfetti(true);
+                    setTimeout(() => setShowConfetti(false), 1800);
+                  }}
+                  onDone={() => setCelebration(null)}
+                />
+              )}
               {showConfetti && (
                 <View
                   pointerEvents="none"
@@ -1497,6 +1519,7 @@ export default function HeroPickerScreen() {
                   >
                     <ScreenTopButton
                       icon="dice-outline"
+                      tone="dice"
                       label={t("hero_picker_random")}
                       onPress={onRandomHero}
                     />
@@ -1512,6 +1535,7 @@ export default function HeroPickerScreen() {
                   >
                     <ScreenTopButton
                       icon="settings-outline"
+                      tone="settings"
                       label={t("settings_title")}
                       onPress={() => {
                         openUserSettings({
@@ -1617,27 +1641,18 @@ export default function HeroPickerScreen() {
                     leftArrowAnim={leftArrowAnim}
                     rightArrowAnim={rightArrowAnim}
                     styles={styles}
-                    onPlayLockAnim={(fn) => {
-                      lockAnimMapRef.current[displayHero.id] = fn;
-                    }}
-                    // Only the celebration: the unlock itself comes from the
-                    // purchase (or the server), never from this animation.
-                    onUnlockVisualComplete={() => {
-                      setShowConfetti(true);
-                      setTimeout(() => setShowConfetti(false), 1800);
-                    }}
+                    // Outfits: only for a hero with skins, before it is picked.
+                    outfitButton={
+                      heroSkins.length > 0 && !lockedHero && !selected && !isNaming ? (
+                        <OutfitToggle
+                          index={outfitIndex}
+                          total={heroSkins.length + 1}
+                          locked={!shownHero.unlocked}
+                          onPress={cycleOutfit}
+                        />
+                      ) : undefined
+                    }
                   />
-                  {/* Outfits: only for a hero with skins, before it is picked. */}
-                  {heroSkins.length > 0 && !lockedHero && !selected && !isNaming ? (
-                    <View style={outfitStyles.toggle}>
-                      <OutfitToggle
-                        index={outfitIndex}
-                        total={heroSkins.length + 1}
-                        locked={!shownHero.unlocked}
-                        onPress={cycleOutfit}
-                      />
-                    </View>
-                  ) : null}
                 </View>
 
                 <View
@@ -1770,6 +1785,10 @@ export default function HeroPickerScreen() {
                 capitalize="words"
                 bottomInset={insets.bottom}
                 onClose={() => setNameKeyboardVisible(false)}
+                onConfirm={onConfirmName}
+                confirmDisabled={
+                  playerName.trim().length < 3 || playerName.trim().length > 8
+                }
               />
             </View>
           )}
@@ -1817,12 +1836,3 @@ const staticStyles = StyleSheet.create({
   },
 });
 
-/** The outfit button beside the hero, at the right edge of the stage. */
-const outfitStyles = StyleSheet.create({
-  toggle: {
-    position: "absolute",
-    right: 14,
-    top: "58%",
-    zIndex: 30,
-  },
-});

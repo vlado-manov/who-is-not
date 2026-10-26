@@ -318,7 +318,10 @@ const MenuPlayScreen = () => {
           source={MENU_BACKGROUND}
           style={StyleSheet.absoluteFill}
           resizeMode="cover"
+          // Softer, darker background so the cards and logo stand out.
+          blurIntensity={25}
         >
+          <View pointerEvents="none" style={styles.backgroundDim} />
           <WarmBubblesOverlay variant="normal" />
         </ImageBackgroundWithLoadGate>
       }
@@ -548,6 +551,10 @@ const MenuPlayScreen = () => {
 export default MenuPlayScreen;
 
 const styles = StyleSheet.create({
+  backgroundDim: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: "rgba(0,0,0,0.25)",
+  },
   root: {
     flex: 1,
     backgroundColor: "#0a0a0a",

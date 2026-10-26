@@ -50,7 +50,6 @@ import CustomButton from "../../components/common/CustomButton";
 import CustomText from "../../components/common/CustomText";
 import { backgrounds } from "../../../assets/backgrounds";
 import { lottie } from "../../../assets/lottie";
-import EliminatedGameEndView from "../../components/game/EliminatedGameEndView";
 import { useReportGameCompletion } from "../../hooks/useReportGameCompletion";
 import WinnerAmbienceOverlay from "../../components/game/WinnerAmbienceOverlay";
 
@@ -204,14 +203,6 @@ export default function WinnerScreen() {
   const hasTwoWinners = winnerPlayers.length === 2;
   hasTwoWinnersRef.current = hasTwoWinners;
 
-  const isLocalEliminated = (() => {
-    if (mode !== "ONLINE" || onlinePlayerId == null) return false;
-    // Eliminated by lives (standard path)
-    if (lives[onlinePlayerId] != null && lives[onlinePlayerId] <= 0) return true;
-    // Lost the deathmatch
-    if (deathMatchWinnerIds?.length && !deathMatchWinnerIds.includes(onlinePlayerId)) return true;
-    return false;
-  })();
 
   const effectiveWinnerStageIndex = useMemo(() => {
     if (mode === "ONLINE" && hasTwoWinners && onlinePlayerId) {
@@ -315,8 +306,6 @@ export default function WinnerScreen() {
   }, [i18n.language]);
 
   useEffect(() => {
-    if (isLocalEliminated) return;
-
     let cancelled = false;
     const fallbackPrimary = t("winner_fun_fact_fallback", DEFAULT_FUN_FACT);
     const fallbackSecondary = t(
@@ -386,7 +375,6 @@ export default function WinnerScreen() {
   }, [
     hasTwoWinners,
     i18n.language,
-    isLocalEliminated,
     mode,
     round,
     t,
@@ -524,16 +512,14 @@ export default function WinnerScreen() {
   // — the next screen's music call will naturally replace the winner track.
   useFocusEffect(
     useCallback(() => {
-      if (isLocalEliminated) return;
-      const t = setTimeout(() => {
+        const t = setTimeout(() => {
         void AudioManager.playWinnerScreenBg();
       }, 50);
       return () => clearTimeout(t);
-    }, [isLocalEliminated]),
+    }, []),
   );
 
   useEffect(() => {
-    if (isLocalEliminated) return;
     const t1 = setTimeout(() => AudioManager.playWinnerStart01(), 900);
     return () => { clearTimeout(t1); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -548,8 +534,6 @@ export default function WinnerScreen() {
   }, [showThirdWave]);
 
   useEffect(() => {
-    if (isLocalEliminated) return;
-
     const run = async () => {
       screenOpacity.setValue(0);
       screenScale.setValue(1.08);
@@ -752,7 +736,6 @@ export default function WinnerScreen() {
     mode,
     onlinePlayerId,
     winnerPlayer?.id,
-    isLocalEliminated,
     titleRevealTargetY,
   ]);
 
@@ -776,8 +759,6 @@ export default function WinnerScreen() {
 
   useEffect(() => {
     if (mode !== "ONLINE") return;
-    // Non-host eliminated players don't need the relay subscription
-    if (isLocalEliminated && !onlineIsHost) return;
     winnerFactDismissRecvRef.current = 0;
     const unsub = subscribeMultiplayerRelay((raw) => {
       const d = raw as { type?: string };
@@ -790,7 +771,7 @@ export default function WinnerScreen() {
       }
     });
     return unsub;
-  }, [animateFinalButtonsIn, isLocalEliminated, mode, onlineIsHost]);
+  }, [animateFinalButtonsIn, mode, onlineIsHost]);
 
   const handleRevealSurprise = () => {
     setShowRevealButton(false);
@@ -1002,69 +983,6 @@ export default function WinnerScreen() {
   const handleContinueToSecondWinner = () => {
     setWinnerStageIndex(1);
   };
-
-  // Non-host eliminated players: only see the defeat screen
-  if (isLocalEliminated && !onlineIsHost && onlinePlayerId) {
-    return <EliminatedGameEndView playerId={onlinePlayerId} />;
-  }
-
-  // Eliminated HOST: defeat screen + restart buttons appear after winner dismisses fact
-  if (isLocalEliminated && onlineIsHost && onlinePlayerId) {
-    return (
-      <View style={{ flex: 1 }}>
-        <EliminatedGameEndView playerId={onlinePlayerId} />
-        {showButtons && (
-          <>
-            <Animated.View
-              pointerEvents="none"
-              style={[StyleSheet.absoluteFill, { zIndex: 8, opacity: buttonsOpacity }]}
-            >
-              <BlurView intensity={55} tint="dark" style={StyleSheet.absoluteFill} />
-              <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.25)" }]} />
-            </Animated.View>
-            <Animated.View
-              style={[
-                styles.buttonsWrap,
-                {
-                  paddingHorizontal: tabletBtnPad,
-                  opacity: buttonsOpacity,
-                  transform: [{ translateY: buttonsY }],
-                },
-              ]}
-            >
-              <View style={{ gap: 12 }}>
-                <CustomButton
-                  title={t("winner_start_new_game_btn")}
-                  fullWidth
-                  onPress={handleStartNewGame}
-                  backgroundImage={backgrounds.bg026}
-                  glow btnSize="sm" fontSize="sm"
-                  glowColor="rgba(41,255,25,0.8)"
-                  shadowColor="#005f07"
-                />
-                <CustomButton
-                  title={t("winner_start_diff_heroes_btn")}
-                  fullWidth
-                  onPress={handleStartWithDifferentHeroes}
-                  btnSize="sm" fontSize="sm"
-                  backgroundImage={backgrounds.bg022}
-                  shadowColor="#410047"
-                />
-                <CustomButton
-                  title={t("winner_close_session_btn")}
-                  fullWidth
-                  onPress={handleCloseSessionForEveryone}
-                  btnSize="sm" fontSize="sm"
-                  backgroundImage={backgrounds.bg015}
-                  shadowColor="#540d0d"
-                />
-              </View>
-            </Animated.View>
-          </>
-        )}
-      </View>
-    );
-  }
 
   return (
     <SafeAreaView className="flex-1" edges={["right", "left"]}>

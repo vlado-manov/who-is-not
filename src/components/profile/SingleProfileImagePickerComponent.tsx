@@ -14,19 +14,21 @@ const AVATAR_SIZE = 148;
 type Props = {
   item: ICharacter;
   selected?: boolean;
+  /** Unlocked for this player (also this session's purchases); defaults to the server's. */
+  unlocked?: boolean;
 };
-const SingleProfileImagePickerComponent = ({ item, selected }: Props) => {
+const SingleProfileImagePickerComponent = ({ item, selected, unlocked = item.unlocked }: Props) => {
   const updateAvatar = useAuthStore((s) => s.updateAvatar);
   return (
     <TouchableOpacity
       activeOpacity={0.8}
       onPress={() => {
         AudioManager.playButtonClick();
-        item.unlocked ? updateAvatar(item.slug as AvatarId) : null;
+        unlocked ? updateAvatar(item.slug as AvatarId) : null;
       }}
       style={[styles.wrapper, selected && styles.wrapperSelected]}
     >
-      {item.unlocked ? (
+      {unlocked ? (
         <AppImage
           key={`profile-picker-${item.id}`}
           source={item.profileImage}
@@ -39,7 +41,7 @@ const SingleProfileImagePickerComponent = ({ item, selected }: Props) => {
           size={AVATAR_SIZE}
         />
       )}
-      {!item.unlocked && (
+      {!unlocked && (
         <View style={styles.lockWrap}>
           <FontAwesome name="lock" size={64} color="white" />
         </View>

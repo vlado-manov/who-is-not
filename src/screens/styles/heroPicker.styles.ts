@@ -182,23 +182,5 @@ export const createHeroPickerStyles = (
       alignItems: "center",
       zIndex: 50,
     },
-    sepiaImageOverlay: {
-      tintColor: "#a45525",
-      opacity: 0.8,
-    },
-
-    heroLockIcon: {
-      position: "absolute",
-      left: "50%",
-      top: "50%",
-      width: 132,
-      height: 132,
-      zIndex: 30,
-      transform: [
-        { translateX: -66 },
-        { translateY: -66 },
-        { rotate: "15deg" },
-      ],
-    },
   });
 };

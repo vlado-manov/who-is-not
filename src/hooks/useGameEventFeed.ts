@@ -24,7 +24,7 @@ export function useGameEventFeed(active: boolean): FeedEvent[] {
     if (!active) return;
 
     const introTimer = setTimeout(() => {
-      append("👀  You're watching the game — updates will appear here as rounds progress");
+      append("👀  You're watching the game - updates will appear here as rounds progress");
     }, 400);
 
     const st = useGameStore.getState();
@@ -48,7 +48,7 @@ export function useGameEventFeed(active: boolean): FeedEvent[] {
           if (life <= 0) {
             append(`💀  ${name} was eliminated`);
           } else {
-            append(`💔  ${name} lost a life — ${life} remaining`);
+            append(`💔  ${name} lost a life - ${life} remaining`);
           }
         }
       }

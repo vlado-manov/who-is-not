@@ -1,4 +1,5 @@
 // src/screens/Cam/cam.constants.ts
+import { TIKTOK_ACCENT } from "../../constants/tiktokTheme";
 
 /** Player colours — existing palette tokens (see docs/DESIGN_CONTEXT.md). */
 export const CAM_PLAYER_COLORS = [
@@ -33,7 +34,7 @@ export const CAM_FONT = {
 } as const;
 
 export const CAM_UI = {
-  primary: "#FE2C55",
+  primary: TIKTOK_ACCENT,
   secondary: "rgba(120,120,128,0.36)",
   secondaryBorder: "rgba(255,255,255,0.28)",
   lightText: "#161823",
@@ -88,6 +89,8 @@ export const CAM_MAX_PLAYERS = 9;
 /** Free play goes up to this many; more need Premium (see game/playerLimits). */
 export const CAM_FREE_PLAYERS = 4;
 export const CAM_NAME_MAX = 12;
+/** A typed name needs at least this many characters (empty = the default name). */
+export const CAM_NAME_MIN = 3;
 /** A round needs a base and an odd question. */
 export const CAM_MIN_PICK_POOL = 2;
 /** The game ends when this many players (or fewer) are still alive. */

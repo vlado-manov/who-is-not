@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect } from "react";
+import React, { useRef, useEffect } from "react";
 import {
   View,
   Animated,
@@ -14,10 +14,7 @@ import { unlockOf } from "../../game/unlocks";
 
 const AnimatedImage = Animated.createAnimatedComponent(Image);
 import { game_images } from "../../../assets/images";
-import { Dimensions } from "react-native";
 import { ICharacter } from "../../types/character";
-
-const { height: SCREEN_HEIGHT } = Dimensions.get("window");
 
 
 type Props = {
@@ -44,12 +41,12 @@ type Props = {
     pressIn: () => void;
     pressOut: () => void;
   };
-  onPlayLockAnim?: (fn: () => void) => void;
-  onUnlockVisualComplete?: () => void;
   styles: any;
   heroScale: Animated.Value;
   /** When false, arrows are hidden (e.g. during overlap carousel animation). */
   showArrows?: boolean;
+  /** The outfit button: sits 10 pt above the padlock badge's spot, moving with the hero. */
+  outfitButton?: React.ReactNode;
 };
 
 export function HeroStage({
@@ -65,23 +62,10 @@ export function HeroStage({
   leftArrowAnim,
   rightArrowAnim,
   styles,
-  onPlayLockAnim,
-  onUnlockVisualComplete,
   heroScale,
   showArrows = true,
+  outfitButton,
 }: Props) {
-  const lockFrames = [
-    game_images.lock,
-    game_images.lock2,
-    game_images.lock3,
-    game_images.lock4,
-    // game_images.lock5,
-  ];
-  const sepiaOpacity = useRef(new Animated.Value(0.8)).current;
-  const lockTranslate = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
-  const lockScale = useRef(new Animated.Value(1)).current;
-  const [isUnlocking, setIsUnlocking] = useState(false);
-  const [lockFrame, setLockFrame] = useState(0);
   const isLocked = !hero.unlocked;
 
   // A light that sweeps across a locked hero every few seconds.
@@ -130,91 +114,7 @@ export function HeroStage({
       secondaryImgScale.setValue(0);
     }
   }, [selected, hasSecondary, hero.id, mainImgScale, secondaryImgScale]);
-  const bounceHero = () => {
-    Animated.sequence([
-      Animated.spring(heroScale, {
-        toValue: 1.15,
-        friction: 5,
-        tension: 420,
-        useNativeDriver: true,
-      }),
-      Animated.spring(heroScale, {
-        toValue: 1,
-        friction: 6,
-        tension: 420,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  };
 
-  const playLockBreakAnimation = () => {
-    setIsUnlocking(true);
-    setLockFrame(0);
-    sepiaOpacity.setValue(0.8);
-    lockTranslate.setValue({ x: 0, y: 0 });
-    lockScale.setValue(1);
-
-    // 1) Катинарът остава на място, scale 1 → 1.15 → 1, после започва отварянето
-    Animated.sequence([
-      Animated.timing(lockScale, {
-        toValue: 1.15,
-        duration: 140,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(lockScale, {
-        toValue: 1,
-        duration: 140,
-        easing: Easing.in(Easing.cubic),
-        useNativeDriver: true,
-      }),
-    ]).start(() => {
-      // 2) frame-by-frame crack
-      lockFrames.forEach((_, i) => {
-        setTimeout(() => setLockFrame(i), i * 80);
-      });
-      bounceHero();
-
-      // 3) след последния фрейм → излитане надолу
-      setTimeout(
-        () => {
-          onUnlockVisualComplete?.();
-          Animated.parallel([
-            Animated.timing(sepiaOpacity, {
-              toValue: 0,
-              duration: 1500,
-              easing: Easing.out(Easing.cubic),
-              useNativeDriver: true,
-            }),
-            Animated.timing(lockTranslate.y, {
-              toValue: SCREEN_HEIGHT + 200,
-              duration: 1000,
-              easing: Easing.in(Easing.cubic),
-              useNativeDriver: true,
-            }),
-            Animated.timing(lockScale, {
-              toValue: 0.6,
-              duration: 1000,
-              easing: Easing.in(Easing.cubic),
-              useNativeDriver: true,
-            }),
-          ]).start(() => {
-            setIsUnlocking(false);
-            bounceHero();
-          });
-        },
-        lockFrames.length * 250 + 20
-      );
-    });
-  };
-  React.useEffect(() => {
-    onPlayLockAnim?.(playLockBreakAnimation);
-  }, [hero.id]);
-
-  // Sync sepia opacity when hero changes so first pass (and every mount) shows correct state
-  React.useEffect(() => {
-    sepiaOpacity.setValue(isLocked ? 0.8 : 0);
-  }, [hero.id, isLocked, sepiaOpacity]);
 
   return (
     <View
@@ -292,7 +192,7 @@ export function HeroStage({
         {/* Locked: the hero shows as a dark silhouette with a light sweeping
             across it, and a padlock badge in the corner (progress ring for
             "earn it" locks, price for "buy" locks). */}
-        {isLocked && !isUnlocking && (
+        {isLocked && (
           <>
             <AppImage
               key={`hero-locked-${hero.id}-${hero.main_image ? "m" : ""}`}
@@ -324,38 +224,16 @@ export function HeroStage({
           </>
         )}
 
-        {/* Unlock animation overlay */}
-        {isUnlocking && (
-          <AnimatedImage
-            source={hero.main_image}
-            contentFit="contain"
-            style={[
-              styles.heroImage,
-              styles.sepiaImageOverlay,
-              { opacity: sepiaOpacity },
-            ]}
-          />
-        )}
+        {/* Anchored to the padlock badge's spot (even when the look is unlocked
+            and there is no badge), so it always sits just above it. */}
+        {outfitButton ? (
+          <View pointerEvents="box-none" style={[lockStyles.badge, lockStyles.outfitAnchor]}>
+            <View pointerEvents="box-none" style={lockStyles.outfitAbove}>
+              {outfitButton}
+            </View>
+          </View>
+        ) : null}
 
-        {isUnlocking && (
-          <AnimatedImage
-            source={lockFrames[lockFrame]}
-            contentFit="contain"
-            style={[
-              styles.heroLockIcon,
-              {
-                transform: [
-                  { translateX: -66 },
-                  { translateY: -66 },
-                  { rotate: "15deg" },
-                  { translateX: lockTranslate.x },
-                  { translateY: lockTranslate.y },
-                  { scale: lockScale },
-                ],
-              },
-            ]}
-          />
-        )}
       </Animated.View>
 
       {showArrows && (
@@ -401,5 +279,17 @@ const lockStyles = StyleSheet.create({
     position: "absolute",
     top: "12%",
     right: "8%",
+  },
+  /** Same box as the badge (58 pt), with the outfit button 10 pt above it. */
+  outfitAnchor: {
+    width: 58,
+    height: 58,
+    alignItems: "center",
+    zIndex: 5,
+  },
+  outfitAbove: {
+    position: "absolute",
+    bottom: 58 + 10,
+    alignItems: "center",
   },
 });

@@ -71,7 +71,9 @@ assert.equal(
   assert.equal(getOnlineCapacity({ hostTier: "NONE", perkPlayerCount: 2 }).max, 8);
   assert.equal(getOnlineCapacity({ hostTier: "NONE", perkPlayerCount: 9 }).max, 10);
   assert.equal(getOnlineCapacity({ hostTier: "PREMIUM", perkPlayerCount: 0 }).max, 10);
-  assert.equal(getOnlineCapacity({ hostTier: "EXPERT", perkPlayerCount: 3 }).max, 10);
+  // Maniac Package host: 18 places, perks or not.
+  assert.equal(getOnlineCapacity({ hostTier: "EXPERT", perkPlayerCount: 3 }).max, 18);
+  assert.equal(getOnlineCapacity({ hostTier: "EXPERT", perkPlayerCount: 0 }).shownMax, 18);
   const free = getOnlineCapacity({ hostTier: "NONE", perkPlayerCount: 1 });
   assert.equal(free.shownMax, 10);
   assert.deepEqual(free.lockOf(8), { kind: "PREMIUM", mode: "online", free: 6 });

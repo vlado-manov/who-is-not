@@ -8,7 +8,7 @@ import CamColorSwatch from "../../../components/cam/CamColorSwatch";
 import CamText from "../../../components/cam/CamText";
 import CamTextInput from "../../../components/cam/CamTextInput";
 import GameKeyboard from "../../../components/game/GameKeyboard";
-import { CAM_NAME_MAX, CAM_PLAYER_COLORS } from "../cam.constants";
+import { CAM_NAME_MAX, CAM_NAME_MIN, CAM_PLAYER_COLORS } from "../cam.constants";
 
 type Props = {
   index: number;
@@ -32,7 +32,13 @@ export default function CamNameColorPhase({
   const insets = useSafeAreaInsets();
   const defaultName = t("cam_default_name", { n: index + 1 });
 
-  const submit = () => onSubmit(name.trim() || defaultName);
+  // Empty = the default name; otherwise at least 3 characters (as in the hero picker).
+  const trimmed = name.trim();
+  const nameOk = trimmed.length === 0 || trimmed.length >= CAM_NAME_MIN;
+  const submit = () => {
+    if (!nameOk) return;
+    onSubmit(trimmed || defaultName);
+  };
 
   return (
     <View style={styles.root}>
@@ -69,7 +75,12 @@ export default function CamNameColorPhase({
         ))}
       </View>
 
-      <CamButton title={t("continue_btn")} variant="light" onPress={submit} />
+      <CamButton
+        title={t("continue_btn")}
+        variant="light"
+        onPress={submit}
+        disabled={!nameOk}
+      />
 
       {keyboardVisible && (
         // This step sits inside the screen's safe area; the keyboard reaches
@@ -84,6 +95,8 @@ export default function CamNameColorPhase({
             capitalize="words"
             bottomInset={insets.bottom}
             onClose={() => setKeyboardVisible(false)}
+            onConfirm={submit}
+            confirmDisabled={!nameOk}
           />
         </View>
       )}

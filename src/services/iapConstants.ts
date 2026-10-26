@@ -55,7 +55,7 @@ export const SUBSCRIPTION_SKUS: string[] = [
 export const IAP_FALLBACK_PRICES: Record<string, { cents: number; currency: string }> = {
   [IAP_SKUS.PREMIUM_MONTHLY]:       { cents: 599, currency: "EUR" },
   [IAP_SKUS.EXPERT_MONTHLY]:        { cents: 899, currency: "EUR" },
-  [IAP_SKUS.EXPERT_LIFETIME]:       { cents: 3990, currency: "EUR" },
+  [IAP_SKUS.EXPERT_LIFETIME]:       { cents: 8990, currency: "EUR" },
   [IAP_SKUS.HERO_DR_WRONG]:         { cents: 199, currency: "EUR" },
   [IAP_SKUS.HERO_TEDIMECHOV]:       { cents: 199, currency: "EUR" },
   [IAP_SKUS.HERO_MR_GOODTIME]:      { cents: 199, currency: "EUR" },

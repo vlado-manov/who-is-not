@@ -14,13 +14,14 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useTranslation } from "react-i18next";
 
 import AudioManager from "../../utils/audioManager";
+import { TIKTOK_ACCENT, TIKTOK_ACCENT_PRESSED, TIKTOK_ON_ACCENT } from "../../constants/tiktokTheme";
 
 type Props = {
   value: string;
   onChangeText: (next: string) => void;
   maxLength?: number;
   /** `text` = letters in the app language, `number` = digits only. */
-  layout?: "text" | "number";
+  layout?: "text" | "number" | "code";
   /**
    * How typed letters are cased (keys always show capitals):
    * `characters` = all capitals, `words` = capital at the start of each word.
@@ -30,6 +31,10 @@ type Props = {
   bottomInset?: number;
   /** Shows a key that hides the keyboard; the screen brings it back when the field is tapped. */
   onClose?: () => void;
+  /** Shows a highlighted ✓ key that does what the screen's confirm button does. */
+  onConfirm?: () => void;
+  /** Nothing to confirm yet (e.g. an empty name): the ✓ key is dimmed and does nothing. */
+  confirmDisabled?: boolean;
   /** `game` (default) or `tiktok` (Cam Mode). */
   theme?: GameKeyboardTheme;
 };
@@ -60,6 +65,9 @@ const LETTER_ROWS: Record<string, string[][]> = {
   ],
 };
 
+/** A digit row over the Latin letters, for codes (online room codes). */
+const CODE_DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
+
 const NUMBER_ROWS = [
   ["1", "2", "3"],
   ["4", "5", "6"],
@@ -72,6 +80,7 @@ const BACKSPACE = "⌫";
 const SPACE = " ";
 const SWITCH = "⇄";
 const CLOSE = "⌄";
+const CONFIRM = "✓";
 
 const KEY_HEIGHT = 52;
 const ROW_GAP = 8;
@@ -92,9 +101,11 @@ const REPEAT_EVERY_MS = 70;
 
 /** Height of the keyboard without the safe-area bottom (for layouts that lift above it). */
 export function getGameKeyboardHeight(
-  _layout: "text" | "number" = "text",
+  layout: "text" | "number" | "code" = "text",
 ): number {
-  return PANEL_PADDING * 2 + ROWS * KEY_HEIGHT + (ROWS - 1) * ROW_GAP;
+  // Codes have a digit row on top of the letters.
+  const rows = layout === "code" ? ROWS + 1 : ROWS;
+  return PANEL_PADDING * 2 + rows * KEY_HEIGHT + (rows - 1) * ROW_GAP;
 }
 
 /** The first row's touch cells reach up to the top edge of the panel. */
@@ -129,6 +140,12 @@ const COLORS = {
   accentTopEdge: "#FFE9A8",
   accentDrop: "0px 2px 0px #8A6A1F",
   onAccent: "#221A05",
+  /** The ✓ key: the one green key (palette primary-400), next to the gold hide key. */
+  confirm: "#02BA1D",
+  confirmPressed: "#029A18",
+  confirmTopEdge: "#62E07A",
+  confirmDrop: "0px 2px 0px #015C0E",
+  onConfirm: "#FFFFFF",
   preview: "#44424F",
   previewShadow: "0px 6px 14px rgba(0,0,0,0.55)",
   previewLabel: "#FFD36A",
@@ -141,7 +158,7 @@ type KeyboardColors = typeof COLORS;
 /**
  * TikTok look (Cam Mode): flat grey keys on a near-black panel, no relief and
  * no gold, TikTok Sans, a white pop-up with dark letters, and the hide key in
- * TikTok pink.
+ * the TikTok accent.
  */
 const TIKTOK_COLORS: KeyboardColors = {
   panelTop: "#1E1E20",
@@ -156,11 +173,17 @@ const TIKTOK_COLORS: KeyboardColors = {
   keyPressedGlow: "0px 1px 0px rgba(0,0,0,0.55)",
   label: "#FFFFFF",
   labelMuted: "rgba(255,255,255,0.72)",
-  accent: "#FE2C55",
-  accentPressed: "#D9244A",
+  accent: TIKTOK_ACCENT,
+  accentPressed: TIKTOK_ACCENT_PRESSED,
   accentTopEdge: "transparent",
   accentDrop: "0px 1px 0px rgba(0,0,0,0.55)",
-  onAccent: "#FFFFFF",
+  onAccent: TIKTOK_ON_ACCENT,
+  /** Green, as in the game look: "done" reads the same everywhere. */
+  confirm: "#02BA1D",
+  confirmPressed: "#029A18",
+  confirmTopEdge: "transparent",
+  confirmDrop: "0px 1px 0px rgba(0,0,0,0.55)",
+  onConfirm: "#FFFFFF",
   preview: "#FFFFFF",
   previewShadow: "0px 6px 14px rgba(0,0,0,0.45)",
   previewLabel: "#161823",
@@ -188,6 +211,8 @@ type KeyProps = {
   repeat?: boolean;
   /** An empty cell that only keeps the row's spacing. */
   blank?: boolean;
+  /** Shown dimmed and ignored. */
+  disabled?: boolean;
 };
 
 /**
@@ -210,6 +235,7 @@ const Key = memo(function Key({
   onKey,
   repeat = false,
   blank = false,
+  disabled = false,
 }: KeyProps) {
   const { styles, colors: COLORS } = useContext(KeyboardTheme);
   const [pressed, setPressed] = useState(false);
@@ -242,10 +268,14 @@ const Key = memo(function Key({
   const isSpace = id === SPACE;
   const isAction = icon !== undefined || id === SWITCH;
   const isCharacter = !isSpace && !isAction;
-  // The key that hides the keyboard is the one gold key, so it is easy to find.
+  // The key that hides the keyboard is the one gold key, so it is easy to find;
+  // the ✓ key next to it is the one green key.
   const isClose = id === CLOSE;
+  const isConfirm = id === CONFIRM;
+  const highlighted = isClose || isConfirm;
 
   const press = () => {
+    if (disabled) return;
     setPressed(true);
     onKey(id);
     if (repeat) {
@@ -268,7 +298,10 @@ const Key = memo(function Key({
       accessible
       accessibilityRole="keyboardkey"
       accessibilityLabel={accessibilityLabel}
-      onAccessibilityTap={() => onKey(id)}
+      accessibilityState={disabled ? { disabled: true } : undefined}
+      onAccessibilityTap={() => {
+        if (!disabled) onKey(id);
+      }}
       // A pressed key is drawn above its neighbours so the pop-up is not covered.
       style={pressed ? [cell, styles.cellRaised] : cell}
       onTouchStart={press}
@@ -280,19 +313,28 @@ const Key = memo(function Key({
           styles.key,
           isAction && styles.keyAction,
           isClose && styles.keyClose,
-          pressed && (isClose ? styles.keyClosePressed : styles.keyPressed),
+          isConfirm && styles.keyConfirm,
+          pressed &&
+            (isClose
+              ? styles.keyClosePressed
+              : isConfirm
+                ? styles.keyConfirmPressed
+                : styles.keyPressed),
+          disabled && styles.keyDisabled,
         ]}
       >
         {icon ? (
           <Ionicons
             name={icon}
-            size={isClose ? 28 : 24}
+            size={highlighted ? 28 : 24}
             color={
               isClose
                 ? COLORS.onAccent
-                : pressed
-                  ? COLORS.accent
-                  : COLORS.labelMuted
+                : isConfirm
+                  ? COLORS.onConfirm
+                  : pressed
+                    ? COLORS.accent
+                    : COLORS.labelMuted
             }
           />
         ) : (
@@ -334,6 +376,8 @@ export default function GameKeyboard({
   capitalize = "characters",
   bottomInset = 0,
   onClose,
+  onConfirm,
+  confirmDisabled = false,
   theme = "game",
 }: Props) {
   const { t, i18n } = useTranslation();
@@ -355,6 +399,7 @@ export default function GameKeyboard({
     capitalize,
     language,
     onClose,
+    onConfirm,
   });
   latest.current = {
     value,
@@ -364,6 +409,7 @@ export default function GameKeyboard({
     capitalize,
     language,
     onClose,
+    onConfirm,
   };
 
   // The text as typed so far. The `value` prop only catches up after the
@@ -393,6 +439,10 @@ export default function GameKeyboard({
       now.onClose?.();
       return;
     }
+    if (id === CONFIRM) {
+      now.onConfirm?.();
+      return;
+    }
     if (id === SWITCH) {
       setScript((s) => (s === "cyrillic" ? "latin" : "cyrillic"));
       return;
@@ -420,6 +470,17 @@ export default function GameKeyboard({
       icon="chevron-down"
       {...edges}
       accessibilityLabel={t("keyboard_close")}
+      onKey={onKey}
+    />
+  );
+  const confirmKey = (edges?: Partial<KeyProps>) => (
+    <Key
+      key={CONFIRM}
+      id={CONFIRM}
+      icon="checkmark"
+      {...edges}
+      disabled={confirmDisabled}
+      accessibilityLabel={t("keyboard_confirm")}
       onKey={onKey}
     />
   );
@@ -485,13 +546,25 @@ export default function GameKeyboard({
               })}
             </View>
           ))}
+          {onConfirm && (
+            <View style={styles.row}>
+              {confirmKey({
+                gap: NUMBER_KEY_GAP / 2,
+                left: SIDE_NUMBER - NUMBER_KEY_GAP / 2,
+                right: SIDE_NUMBER - NUMBER_KEY_GAP / 2,
+              })}
+            </View>
+          )}
         </View>
       </KeyboardTheme.Provider>
     );
   }
 
-  const rows =
-    script === "cyrillic"
+  // Codes: digits over Latin letters, no space and no alphabet switch.
+  const isCode = layout === "code";
+  const rows = isCode
+    ? [CODE_DIGITS, ...LETTER_ROWS.en]
+    : script === "cyrillic"
       ? LETTER_ROWS.bg
       : (LETTER_ROWS[hasCyrillic ? "en" : language] ?? LETTER_ROWS.en);
 
@@ -528,6 +601,20 @@ export default function GameKeyboard({
             </View>
           );
         })}
+        {isCode ? (
+          (onClose || onConfirm) && (
+            <View style={styles.row}>
+              {onClose &&
+                closeKey({
+                  flex: 1,
+                  left: sideReach(true),
+                  right: onConfirm ? 0 : sideReach(true),
+                })}
+              {onConfirm &&
+                confirmKey({ flex: 2, left: onClose ? 0 : sideReach(true), right: sideReach(true) })}
+            </View>
+          )
+        ) : (
         <View style={styles.row}>
           {hasCyrillic && (
             <Key
@@ -542,14 +629,17 @@ export default function GameKeyboard({
           <Key
             id={SPACE}
             label={t("keyboard_space")}
-            flex={6}
+            flex={onConfirm ? 4.4 : 6}
             left={hasCyrillic ? 0 : sideReach(true)}
-            right={onClose ? 0 : sideReach(true)}
+            right={onClose || onConfirm ? 0 : sideReach(true)}
             accessibilityLabel={t("keyboard_space")}
             onKey={onKey}
           />
-          {onClose && closeKey({ flex: 1.6, right: sideReach(true) })}
+          {onClose &&
+            closeKey({ flex: 1.6, right: onConfirm ? 0 : sideReach(true) })}
+          {onConfirm && confirmKey({ flex: 2, right: sideReach(true) })}
         </View>
+        )}
       </View>
     </KeyboardTheme.Provider>
   );
@@ -594,6 +684,17 @@ function makeStyles(COLORS: KeyboardColors) {
     },
     keyClosePressed: {
       backgroundColor: COLORS.accentPressed,
+    },
+    keyConfirm: {
+      backgroundColor: COLORS.confirm,
+      borderTopColor: COLORS.confirmTopEdge,
+      boxShadow: COLORS.confirmDrop,
+    },
+    keyConfirmPressed: {
+      backgroundColor: COLORS.confirmPressed,
+    },
+    keyDisabled: {
+      opacity: 0.4,
     },
     keyPressed: {
       backgroundColor: COLORS.keyPressed,

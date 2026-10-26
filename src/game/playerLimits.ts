@@ -10,8 +10,12 @@ export const PLAYER_LIMITS = {
   min: 3,
   party: { free: 6, premium: 10 },
   cam: { free: 4, premium: 9 },
-  /** Online: 6 places, 10 with a Premium host; each perk player adds one; never above 10. */
-  online: { free: 6, premium: 10, max: 10 },
+  /**
+   * Online: 6 places, 10 with a Premium host; each perk player adds one; never
+   * above 10. A Maniac Package host has 18, and everyone in the room may pick
+   * any hero.
+   */
+  online: { free: 6, premium: 10, max: 10, maniac: 18 },
 } as const;
 
 /**
@@ -110,9 +114,15 @@ export function getCamLimit(input: { tier: PremiumTier }): PlayerLimit {
 
 /** Places before perks for a host with this membership. */
 export function onlineCapacityBase(tier: PremiumTier): number {
+  if (tier === "EXPERT") return PLAYER_LIMITS.online.maniac;
   return hasMembership(tier)
     ? PLAYER_LIMITS.online.premium
     : PLAYER_LIMITS.online.free;
+}
+
+/** The most players a room hosted with this membership can take. */
+export function onlineRoomMax(tier: PremiumTier): number {
+  return tier === "EXPERT" ? PLAYER_LIMITS.online.maniac : PLAYER_LIMITS.online.max;
 }
 
 /**
@@ -124,11 +134,15 @@ export function getOnlineCapacity(input: {
   hostTier: PremiumTier;
   perkPlayerCount: number;
 }): PlayerLimit {
-  const { free, max: hardMax } = PLAYER_LIMITS.online;
-  const max = Math.min(
-    hardMax,
-    onlineCapacityBase(input.hostTier) + Math.max(0, input.perkPlayerCount),
-  );
+  const { free } = PLAYER_LIMITS.online;
+  const hardMax = onlineRoomMax(input.hostTier);
+  const max =
+    input.hostTier === "EXPERT"
+      ? hardMax
+      : Math.min(
+          hardMax,
+          onlineCapacityBase(input.hostTier) + Math.max(0, input.perkPlayerCount),
+        );
   return {
     min: PLAYER_LIMITS.min,
     max,

@@ -61,11 +61,11 @@ Defined in `src/screens/Cam/cam.constants.ts`.
 | Bottom bar under the roster grid | `#000000`                          |
 | Roster photo frame          | player colour, 4 px                     |
 
-Cam Mode is styled after TikTok, not the game (`CAM_UI` / `CAM_FONT` in `cam.constants.ts`): TikTok Sans (`assets/fonts/TikTokSans`, OFL), red primary buttons, grey translucent secondary controls, a translucent text field and captions where each line sits in its own black rounded box.
+Cam Mode is styled after TikTok, not the game (`CAM_UI` / `CAM_FONT` in `cam.constants.ts`): TikTok Sans (`assets/fonts/TikTokSans`, OFL), golden-yellow primary buttons (dark labels), grey translucent secondary controls, a translucent text field and captions where each line sits in its own black rounded box.
 
 | Use                         | Value                                   |
 |-----------------------------|-----------------------------------------|
-| Primary button, caret, shutter core | `#FE2C55`                       |
+| Primary button, caret, shutter core | `#FFC41B` golden yellow, dark text on it `#161823` (`TIKTOK_ACCENT` / `TIKTOK_ON_ACCENT` in `constants/tiktokTheme.ts`; was TikTok pink `#FE2C55`) |
 | Secondary button / tile fill, border | `rgba(120,120,128,0.36)`, `rgba(255,255,255,0.28)` |
 | Light button (on colour tints) | `#FFFFFF`, label `#161823`           |
 | Text field fill / placeholder | `rgba(255,255,255,0.16)` / `rgba(255,255,255,0.55)` |

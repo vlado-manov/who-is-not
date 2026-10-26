@@ -441,6 +441,8 @@ const ProfileScreen = () => {
                     style={footerStyles.supportBtn}
                     onPress={() => {
                       if (link.id === "review") setReviewVisible(true);
+                      // "Support the game" = the store's "Support the dev", straight away.
+                      else if (link.id === "donate") navigation.navigate("Store", { donate: true });
                       else navigation.navigate(link.route);
                     }}
                   >

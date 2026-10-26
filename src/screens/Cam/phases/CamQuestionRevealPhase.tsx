@@ -13,6 +13,7 @@ import { useTranslation } from "react-i18next";
 import CamButton from "../../../components/cam/CamButton";
 import CamText from "../../../components/cam/CamText";
 import { CAM_FONT, CAM_UI } from "../cam.constants";
+import { TIKTOK_ACCENT } from "../../../constants/tiktokTheme";
 
 type Props = {
   /** Whose question it is — shown on the cover, just in case. */
@@ -26,7 +27,8 @@ type Props = {
 };
 
 /** Pulled this far (as a share of the card's size), the question counts as read. */
-const REVEAL_SHARE = 0.32;
+/** A short pull already counts as having peeked: Continue appears. */
+const REVEAL_DISTANCE = 24;
 const CARD_RADIUS = 20;
 const TIKTOK_DARK = "#161823";
 
@@ -34,8 +36,7 @@ const TIKTOK_DARK = "#161823";
  * The player's question, private: a white card with dark text, covered by a
  * TikTok-style panel. The question shows only while the player holds the
  * panel pulled aside — in any direction, up, down or to a side. Let go and the
- * panel slides back over it. "Continue" appears once it has been pulled far
- * enough to read.
+ * panel slides back over it. "Continue" appears as soon as it has been moved a little.
  */
 export default function CamQuestionRevealPhase({
   playerName,
@@ -65,18 +66,15 @@ export default function CamQuestionRevealPhase({
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: () => true,
-        onPanResponderMove: Animated.event([null, { dx: drag.x, dy: drag.y }], {
-          useNativeDriver: false,
-        }),
-        // Let go and the cover always comes back over the question. Pulling it
-        // far enough once counts as having read it (Continue appears).
-        onPanResponderRelease: (_, g) => {
-          const far =
-            Math.abs(g.dx) > cardWidth * REVEAL_SHARE ||
-            Math.abs(g.dy) > cardHeight * REVEAL_SHARE;
-          if (far) setRevealed(true);
-          coverBack();
+        // Moving the cover a little is enough for Continue to appear.
+        onPanResponderMove: (_e, g) => {
+          drag.setValue({ x: g.dx, y: g.dy });
+          if (Math.abs(g.dx) > REVEAL_DISTANCE || Math.abs(g.dy) > REVEAL_DISTANCE) {
+            setRevealed(true);
+          }
         },
+        // Let go and the cover always comes back over the question.
+        onPanResponderRelease: () => coverBack(),
         onPanResponderTerminate: () => coverBack(),
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -181,7 +179,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 10,
     paddingHorizontal: 24,
-    boxShadow: "-4px 0px 0px #25F4EE, 4px 0px 0px #FE2C55",
+    boxShadow: `-4px 0px 0px #25F4EE, 4px 0px 0px ${TIKTOK_ACCENT}`,
   },
   owner: {
     flexDirection: "row",

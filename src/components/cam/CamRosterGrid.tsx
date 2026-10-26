@@ -16,6 +16,7 @@ import type {
   CamGridCell,
   CamGridLayout,
 } from "../../screens/Cam/camGridLayout";
+import { TIKTOK_ACCENT, tiktokAccentAlpha } from "../../constants/tiktokTheme";
 
 type Props = {
   players: CamPlayer[];
@@ -267,7 +268,7 @@ export function CamNameRibbon({ name, color, topInset = 0, compact = false }: Ri
   );
 }
 
-const TIKTOK_PINK = "#FE2C55";
+const TIKTOK_PINK = TIKTOK_ACCENT;
 const TIKTOK_CYAN = "#25F4EE";
 const VS_SIZE = 56;
 const VS_SIZE_COMPACT = 44;
@@ -345,7 +346,7 @@ const styles = StyleSheet.create({
     borderWidth: 3,
     borderColor: "#FFFFFF",
     overflow: "hidden",
-    boxShadow: "0px 0px 18px rgba(254,44,85,0.7)",
+    boxShadow: `0px 0px 18px ${tiktokAccentAlpha(0.7)}`,
   },
   vsFill: {
     flex: 1,

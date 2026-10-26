@@ -12,12 +12,10 @@ import PassDeviceGameplayScreen from "../components/game/PassDeviceGameplayScree
 import ResultsScreen from "../screens/Game/ResultsScreen";
 import VoteNowScreen from "../components/VoteNowScreen";
 import VoteScreen from "../screens/Game/VoteScreen";
-import VoteResultsScreen from "../screens/Game/VoteResultsScreen";
 import RevealScreen from "../screens/Game/RevealScreen";
 import LivesRevealScreen from "../screens/Game/LivesRevealScreen";
 import RoundScreen from "../components/RoundScreen";
 import PreRevealScreen from "../screens/Game/PreRevealScreen";
-import StandingsScreen from "../screens/Game/StandingsScreen";
 import WinnerScreen from "../screens/Game/WinnerScreen";
 import PlayerDeathScreen from "../screens/Game/PlayerDeathScreen";
 import DeathMatchScreen from "../screens/Game/DeathMatchScreen";
@@ -80,14 +78,12 @@ export default function GameStackNavigator() {
         <Stack.Screen name="Round" component={RoundScreen} />
         <Stack.Screen name="VoteNow" component={VoteNowScreen} />
         <Stack.Screen name="Vote" component={VoteScreen} />
-        <Stack.Screen name="VoteResults" component={VoteResultsScreen} />
         <Stack.Screen name="PreReveal" component={PreRevealScreen} />
         <Stack.Screen name="Reveal" component={RevealScreen} />
         <Stack.Screen name="LivesReveal" component={LivesRevealScreen} />
         <Stack.Screen name="PlayerDeath" component={PlayerDeathScreen} />
         <Stack.Screen name="DeathMatch" component={DeathMatchScreen} />
         <Stack.Screen name="Winner" component={WinnerScreen} />
-        <Stack.Screen name="Standings" component={StandingsScreen} />
       </Stack.Navigator>
       <GameplaySettingsButton onRefresh={refreshCurrentScreen} />
       {mode === "ONLINE" && <OnlineSessionSyncListener />}

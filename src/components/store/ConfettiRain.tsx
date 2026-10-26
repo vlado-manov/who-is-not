@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import { Animated, Easing, StyleSheet, View, useWindowDimensions } from "react-native";
+import { TIKTOK_ACCENT } from "../../constants/tiktokTheme";
 
 type Props = {
   /** How many pieces fall at once. */
@@ -8,7 +9,7 @@ type Props = {
   rounds?: number;
 };
 
-const COLORS = ["#FE2C55", "#25F4EE", "#FFD43B", "#7C5CFF", "#FF8A00", "#FFFFFF"];
+const COLORS = [TIKTOK_ACCENT, "#25F4EE", "#FFD43B", "#7C5CFF", "#FF8A00", "#FFFFFF"];
 
 type Piece = {
   left: number;

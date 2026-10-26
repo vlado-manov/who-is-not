@@ -58,7 +58,8 @@ type Nav = StackNavigationProp<CreateGameStackParamList, "OnlineJoin">;
 
 type ConnState = "idle" | "connecting" | "open" | "closed" | "error";
 
-const SLOT_MAX = PLAYER_LIMITS.online.max;
+/** Animated slots for the largest room (a Maniac host's 18). */
+const SLOT_MAX = PLAYER_LIMITS.online.maniac;
 
 export default function OnlineJoinScreen() {
   const { t, i18n: i18nApi } = useTranslation();
@@ -171,6 +172,7 @@ export default function OnlineJoinScreen() {
           type?: string;
           playerCount?: number;
           language?: string;
+          allHeroes?: boolean;
         };
         if (
           data.type === LOBBY_START_MESSAGE_TYPE &&
@@ -185,6 +187,8 @@ export default function OnlineJoinScreen() {
           setOnlineSessionLanguage(sessionLang);
           void i18n.changeLanguage(sessionLang);
           prepareOnlineGameFromLobby(data.playerCount);
+          // The host's Maniac Package opens every hero for this room.
+          useGameStore.getState().setOnlineAllHeroes(data.allHeroes === true);
           AudioManager.playButtonClick();
           navigation.navigate("HeroPicker", { index: 1 });
         }

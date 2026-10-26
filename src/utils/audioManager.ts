@@ -20,8 +20,6 @@ import { Platform } from "react-native";
  *  PassDeviceGameplayScreen         playBackgroundGame()      "gameplay"
  *  VoteNowScreen                    playBackgroundGame()      "gameplay"
  *  VoteScreen                       useGameplayMusic()        "gameplay"
- *  VoteResultsScreen                useGameplayMusic()        "gameplay"
- *  StandingsScreen                  useGameplayMusic()        "gameplay"
  *  DeathMatchScreen                 playDeathMatchBg()        "deathmatch"
  *  ResultsScreen                    playBackgroundGame()      "gameplay"  (last 20 s: tension loop instead)
  *  PreRevealScreen                  playPreRevealBg()         "prereveal"  (gameplay track at 30%)
@@ -477,6 +475,8 @@ class AudioManager {
       this.playItemDrop();
       this.playItemDropAlt();
       this.playSwoosh();
+      this.playUnlockClick();
+      this.playUnlockReveal();
       this.playDeathScreenSfx();
       this.playKeyTap();
     } catch (e) {
@@ -1072,6 +1072,16 @@ class AudioManager {
 
   static playItemDrop(): void {
     this.playFireAndForget(require("../../assets/audio/new/itemDrop2.wav"), 1);
+  }
+
+  /** The padlock's shackle snapping open (hero / outfit unlocked). */
+  static playUnlockClick(): void {
+    this.playFireAndForget(require("../../assets/audio/maybe/UISounds_028.wav"), 1);
+  }
+
+  /** The unlocked hero revealed in colour. */
+  static playUnlockReveal(): void {
+    this.playFireAndForget(require("../../assets/audio/audioBuyHero.wav"), 0.9);
   }
 
   /** A step sliding in (DeathMatch how to play). */

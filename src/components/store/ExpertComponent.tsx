@@ -1,39 +1,33 @@
 // src/components/store/ExpertComponent.tsx
-import React, { useState } from "react";
+import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useTranslation } from "react-i18next";
 
 import CustomText from "../common/CustomText";
 import { formatPrice } from "../../game/unlocks";
-import { PARTY_ABOVE_TEN_ENABLED, PLAYER_LIMITS } from "../../game/playerLimits";
+import { PLAYER_LIMITS } from "../../game/playerLimits";
 import { tierPlanCents, type TierPlan } from "../../services/iapConstants";
 
 type Props = {
-  /** Number of heroes in the game (shown in the benefits). */
-  heroCount: number;
   onSelect: (plan: Extract<TierPlan, "expert_monthly" | "expert_lifetime">) => void;
   loading?: boolean;
 };
 
 /**
- * Expert: the whole game unlocked — every hero and outfit, every pack and
- * question type, the largest player counts. Monthly, or once for good.
+ * Maniac Package (the Expert tier): everything in Premium, every hero and
+ * outfit while it is active, and online rooms of 18 where everyone may pick
+ * any hero. One main button for monthly; "forever" as a small link under it.
  */
-export default function ExpertComponent({ heroCount, onSelect, loading }: Props) {
+export default function ExpertComponent({ onSelect, loading }: Props) {
   const { t } = useTranslation();
-  const [plan, setPlan] = useState<"expert_monthly" | "expert_lifetime">("expert_lifetime");
-  const price = tierPlanCents(plan);
-  const partyMax =
-    PARTY_ABOVE_TEN_ENABLED && heroCount > PLAYER_LIMITS.party.premium
-      ? heroCount
-      : PLAYER_LIMITS.party.premium;
+  const monthly = tierPlanCents("expert_monthly");
+  const forever = tierPlanCents("expert_lifetime");
 
   const benefits = [
     { icon: "⭐", text: t("store_expert_everything") },
-    { icon: "🦸", text: t("store_expert_heroes", { count: heroCount }) },
-    { icon: "🎉", text: t("store_expert_party", { count: partyMax }) },
-    { icon: "🌍", text: t("store_expert_online") },
+    { icon: "🦸", text: t("store_expert_heroes") },
+    { icon: "🌍", text: t("store_expert_online", { count: PLAYER_LIMITS.online.maniac }) },
   ];
 
   return (
@@ -56,37 +50,9 @@ export default function ExpertComponent({ heroCount, onSelect, loading }: Props)
           ))}
         </View>
 
-        {/* Monthly / lifetime */}
-        <View style={styles.toggle} accessibilityRole="radiogroup">
-          {(["expert_monthly", "expert_lifetime"] as const).map((p) => {
-            const on = plan === p;
-            const cents = tierPlanCents(p);
-            return (
-              <Pressable
-                key={p}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: on }}
-                onPress={() => setPlan(p)}
-                style={[styles.option, on && styles.optionOn]}
-              >
-                <CustomText style={[styles.optionLabel, on && styles.optionLabelOn]}>
-                  {t(p === "expert_monthly" ? "store_plan_monthly" : "store_plan_lifetime")}
-                </CustomText>
-                <CustomText style={[styles.optionPrice, on && styles.optionLabelOn]}>
-                  {formatPrice(cents.cents, cents.currency)}
-                  {p === "expert_monthly" ? t("store_premium_price_period") : ""}
-                </CustomText>
-              </Pressable>
-            );
-          })}
-        </View>
-        {plan === "expert_lifetime" && (
-          <CustomText style={styles.note}>{t("store_plan_lifetime_note")}</CustomText>
-        )}
-
         <Pressable
           accessibilityRole="button"
-          onPress={() => onSelect(plan)}
+          onPress={() => onSelect("expert_monthly")}
           disabled={loading}
           style={({ pressed }) => [styles.cta, pressed && { opacity: 0.85 }]}
         >
@@ -97,9 +63,27 @@ export default function ExpertComponent({ heroCount, onSelect, loading }: Props)
             style={styles.ctaGradient}
           >
             <CustomText style={styles.ctaText}>
-              {loading ? "..." : `${t("store_expert_cta")} · ${formatPrice(price.cents, price.currency)}`}
+              {loading
+                ? "..."
+                : t("store_expert_cta_monthly", {
+                    price: formatPrice(monthly.cents, monthly.currency),
+                  })}
             </CustomText>
           </LinearGradient>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => onSelect("expert_lifetime")}
+          disabled={loading}
+          hitSlop={10}
+          style={styles.foreverLink}
+        >
+          <CustomText style={styles.foreverText}>
+            {t("store_expert_forever_link", {
+              price: formatPrice(forever.cents, forever.currency),
+            })}
+          </CustomText>
         </Pressable>
       </LinearGradient>
     </View>
@@ -142,22 +126,13 @@ const styles = StyleSheet.create({
   },
   rowIcon: { fontSize: 18 },
   rowText: { flex: 1, color: "#E8D5FF", fontSize: 15, fontWeight: "600" },
-  toggle: { flexDirection: "row", gap: 8 },
-  option: {
-    flex: 1,
-    alignItems: "center",
-    paddingVertical: 10,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "rgba(196,181,253,0.35)",
-    backgroundColor: "rgba(255,255,255,0.05)",
-  },
-  optionOn: { backgroundColor: "#FFFFFF", borderColor: "#FFFFFF" },
-  optionLabel: { color: "rgba(255,255,255,0.75)", fontSize: 13, fontWeight: "700" },
-  optionLabelOn: { color: "#1b0d3d" },
-  optionPrice: { color: "#FFFFFF", fontSize: 18, fontWeight: "900", marginTop: 2 },
-  note: { color: "#C4B5FD", fontSize: 12, textAlign: "center", marginTop: -4 },
   cta: { borderRadius: 16, overflow: "hidden", marginTop: 4 },
   ctaGradient: { paddingVertical: 16, alignItems: "center", borderRadius: 16 },
   ctaText: { color: "#1b0d3d", fontSize: 17, fontWeight: "900", letterSpacing: 0.3 },
+  foreverLink: { alignSelf: "center", paddingVertical: 2 },
+  foreverText: {
+    color: "#C4B5FD",
+    fontSize: 13,
+    textDecorationLine: "underline",
+  },
 });

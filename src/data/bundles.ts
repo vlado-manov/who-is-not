@@ -35,7 +35,7 @@ export const BUNDLES: IBundle[] = [
     productId: "com.whoisnot.bundle.all_heroes",
     slug: "bundle_all_heroes",
     title: "All Heroes Pack",
-    summary: "Every premium hero — now & future drops",
+    summary: "Every premium hero - now & future drops",
     includesAllPaidHeroes: true,
     description:
       "The ultimate collector's bundle. Unlock every premium hero in the game at the best possible price.",

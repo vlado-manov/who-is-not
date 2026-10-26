@@ -1481,6 +1481,7 @@ const ResultsScreen = () => {
                               variant={isLongText ? "p-small" : "h4-headline"}
                               style={[
                                 styles.rateNumberValue,
+                                questionType === "number" && styles.numberValue,
                                 isLongText && styles.rateNumberValueLong,
                               ]}
                             >
@@ -1835,6 +1836,10 @@ const styles = StyleSheet.create({
     textShadowColor: "rgba(255,255,255,0.9)",
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 4,
+  },
+  /** Number answers: 2 pt larger than rate answers (same spot). */
+  numberValue: {
+    fontSize: 18,
   },
   rateNumberValueLong: {
     paddingLeft: 8,

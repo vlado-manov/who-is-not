@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { Animated, Easing, StyleSheet, View, useWindowDimensions } from "react-native";
+import { TIKTOK_ACCENT } from "../../constants/tiktokTheme";
 
 type BurstSpec = {
   /** Centre of the burst as a fraction of the screen. */
@@ -18,8 +19,8 @@ const GRAND_ROUNDS = 5;
 /** Sparks sag a little at the end of their flight. */
 const GRAVITY_DROP = 26;
 
-const WARM = ["#FE2C55", "#FF8A00", "#FFD43B", "#FFFFFF"] as const;
-const COOL = ["#25F4EE", "#7C5CFF", "#FFFFFF", "#FE2C55"] as const;
+const WARM = [TIKTOK_ACCENT, "#FF8A00", "#FFD43B", "#FFFFFF"] as const;
+const COOL = ["#25F4EE", "#7C5CFF", "#FFFFFF", TIKTOK_ACCENT] as const;
 
 const BURSTS: readonly BurstSpec[] = [
   { x: 0.5, y: 0.2, delay: 0, radius: 120, colors: WARM },

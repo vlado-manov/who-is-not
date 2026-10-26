@@ -40,6 +40,7 @@ interface Props extends Omit<TextInputProps, "onChange"> {
 }
 
 import { useUiStyle } from "../../context/UiStyleContext";
+import { TIKTOK_ACCENT } from "../../constants/tiktokTheme";
 
 const DEFAULT_BORDER = "#FA8900";
 const DEFAULT_BORDER_FOCUSED = "#FA3A00";
@@ -148,7 +149,7 @@ const CustomInput = forwardRef<CustomInputHandle | TextInput, Props>(
               { color: uiStyle === "tiktokLight" ? "#161823" : "#FFFFFF" },
             ],
           ]}
-          selectionColor={uiStyle !== "game" ? "#FE2C55" : undefined}
+          selectionColor={uiStyle !== "game" ? TIKTOK_ACCENT : undefined}
           onFocus={(e) => {
             setFocused(true);
             onFocusProp?.(e);

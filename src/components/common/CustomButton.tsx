@@ -12,6 +12,7 @@ import AppImage from "../AppImage";
 import { LinearGradient } from "expo-linear-gradient";
 import AudioManager from "../../utils/audioManager";
 import { useUiStyle } from "../../context/UiStyleContext";
+import { TIKTOK_ACCENT, TIKTOK_ON_ACCENT } from "../../constants/tiktokTheme";
 
 /* -------------------------------------------------------------------------- */
 /* TYPES */
@@ -153,20 +154,20 @@ const BTN_SIZE_HEIGHT: Record<ButtonSize, number> = {
 
 /* TikTok look (see `UiStyleContext`): flat, 8pt radius, sentence-case label. */
 const TIKTOK_BTN_COLORS: Record<ButtonAppearance, string> = {
-  primary: "#FE2C55",
+  primary: TIKTOK_ACCENT,
   secondary: "rgba(120,120,128,0.45)",
   tertiary: "#FFFFFF",
-  danger: "#FE2C55",
-  custom: "#FE2C55",
+  danger: TIKTOK_ACCENT,
+  custom: TIKTOK_ACCENT,
 };
 
 /** On white: grey secondary with dark text, black tertiary. */
 const TIKTOK_LIGHT_BTN_COLORS: Record<ButtonAppearance, string> = {
-  primary: "#FE2C55",
+  primary: TIKTOK_ACCENT,
   secondary: "#F1F1F2",
   tertiary: "#161823",
-  danger: "#FE2C55",
-  custom: "#FE2C55",
+  danger: TIKTOK_ACCENT,
+  custom: TIKTOK_ACCENT,
 };
 
 const TIKTOK_BTN_HEIGHT: Record<ButtonSize, number> = {
@@ -419,7 +420,13 @@ export default function CustomButton({
     const darkLabel = lightUi
       ? appearance === "secondary"
       : appearance === "tertiary";
-    const tiktokLabelColor = titleColor ?? (darkLabel ? "#161823" : "#fff");
+    // Accent-coloured buttons (primary / danger / custom) take the accent's text
+    // colour — not when the button has its own colour (e.g. Apple's black).
+    const onAccent =
+      !solidColor &&
+      (appearance === "primary" || appearance === "danger" || appearance === "custom");
+    const tiktokLabelColor =
+      titleColor ?? (darkLabel ? "#161823" : onAccent ? TIKTOK_ON_ACCENT : "#fff");
     return (
       <View
         // Tilts belong to the game look.

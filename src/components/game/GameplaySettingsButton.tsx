@@ -30,6 +30,7 @@ export default function GameplaySettingsButton({ onRefresh }: Props) {
     >
       <ScreenTopButton
         icon="settings-outline"
+        tone="settings"
         label={t("settings_title")}
         onPress={() => openUserSettings({ fromGameplay: true, onRefresh })}
       />

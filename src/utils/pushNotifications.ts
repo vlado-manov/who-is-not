@@ -42,7 +42,7 @@ export async function registerForPushNotifications(
     Constants.expoConfig?.extra?.eas?.projectId ??
     Constants.easConfig?.projectId;
   if (!projectId) {
-    console.warn("[push] No EAS projectId found in app config — run `eas init`");
+    console.warn("[push] No EAS projectId found in app config - run `eas init`");
     return null;
   }
 

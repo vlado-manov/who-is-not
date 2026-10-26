@@ -858,8 +858,6 @@ export default function PlayerDeathScreen() {
       await startAnim(Animated.delay(120));
       if (cancelled) return;
 
-      if (variant === "gameOver") return;
-
       setShowActionButtons(true);
     };
 

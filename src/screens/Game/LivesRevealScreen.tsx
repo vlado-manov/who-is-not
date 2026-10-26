@@ -1453,7 +1453,9 @@ const LivesRevealScreen = () => {
 
       if (localDiedThisRound) {
         await startAnim(Animated.delay(350));
-        const variant = aliveCount <= 2 ? "gameOver" : "continue";
+        // Losing always means watching the rest of the game (live feed), also
+        // when only two are left for the DeathMatch.
+        const variant = "continue";
         navigation.dispatch(
           CommonActions.reset({
             index: 0,

@@ -1,13 +1,17 @@
 import React, { useEffect, useRef } from "react";
 import { Animated, Easing, StyleSheet, View, useWindowDimensions } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
 import { BlurView } from "expo-blur";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import ImageBackgroundWithLoadGate from "../ImageBackgroundWithLoadGate";
 import WarmBubblesOverlay from "../WarmBubblesOverlay";
-import CustomText from "../common/CustomText";
+import CamText from "../cam/CamText";
 import { backgrounds } from "../../../assets/backgrounds";
+import { TIKTOK_ACCENT, TT } from "../../constants/tiktokTheme";
+
+/** The loader's partner colour (TikTok cyan, as in the VS badge). */
+const LOADER_CYAN = "#25F4EE";
+const LOADER_DOT = 18;
+const LOADER_SHIFT = 11;
 
 type Props = {
   visible: boolean;
@@ -19,74 +23,30 @@ type Props = {
   variant?: "fullscreen" | "popup";
 };
 
-function PulsingRing({ delay, size, color }: { delay: number; size: number; color: string }) {
-  const scale   = useRef(new Animated.Value(0.6)).current;
-  const opacity = useRef(new Animated.Value(0.7)).current;
-
+/**
+ * The TikTok loader in our colours: two dots side by side that keep swapping
+ * places, one passing in front of the other.
+ */
+function SwapLoader() {
+  const t = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const loop = Animated.loop(
-      Animated.sequence([
-        Animated.delay(delay),
-        Animated.parallel([
-          Animated.timing(scale,   { toValue: 1,   duration: 1400, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-          Animated.timing(opacity, { toValue: 0,   duration: 1400, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-        ]),
-        Animated.parallel([
-          Animated.timing(scale,   { toValue: 0.6, duration: 0, useNativeDriver: true }),
-          Animated.timing(opacity, { toValue: 0.7, duration: 0, useNativeDriver: true }),
-        ]),
-      ]),
+      Animated.timing(t, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
     );
     loop.start();
     return () => loop.stop();
-  }, [delay, opacity, scale]);
+  }, [t]);
+
+  const x = t.interpolate({ inputRange: [0, 0.5, 1], outputRange: [-LOADER_SHIFT, LOADER_SHIFT, -LOADER_SHIFT] });
+  const xBack = t.interpolate({ inputRange: [0, 0.5, 1], outputRange: [LOADER_SHIFT, -LOADER_SHIFT, LOADER_SHIFT] });
+  // The orange one is in front on its way right, behind on its way back.
+  const frontScale = t.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [1, 1.18, 1, 0.82, 1] });
+  const backScale = t.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [1, 0.82, 1, 1.18, 1] });
 
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={{
-        position: "absolute",
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        borderWidth: 2,
-        borderColor: color,
-        opacity,
-        transform: [{ scale }],
-      }}
-    />
-  );
-}
-
-function DotsIndicator() {
-  const dot1 = useRef(new Animated.Value(0)).current;
-  const dot2 = useRef(new Animated.Value(0)).current;
-  const dot3 = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    const anim = (val: Animated.Value, d: number) =>
-      Animated.loop(
-        Animated.sequence([
-          Animated.delay(d),
-          Animated.timing(val, { toValue: -6, duration: 300, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-          Animated.timing(val, { toValue: 0,  duration: 300, easing: Easing.in(Easing.quad),  useNativeDriver: true }),
-          Animated.delay(600),
-        ]),
-      );
-    const a1 = anim(dot1, 0);
-    const a2 = anim(dot2, 200);
-    const a3 = anim(dot3, 400);
-    a1.start(); a2.start(); a3.start();
-    return () => { a1.stop(); a2.stop(); a3.stop(); };
-  }, [dot1, dot2, dot3]);
-
-  const dotStyle = { width: 7, height: 7, borderRadius: 4, backgroundColor: "#fbbf24", marginHorizontal: 3 };
-
-  return (
-    <View style={styles.dotsRow}>
-      <Animated.View style={[dotStyle, { transform: [{ translateY: dot1 }] }]} />
-      <Animated.View style={[dotStyle, { transform: [{ translateY: dot2 }] }]} />
-      <Animated.View style={[dotStyle, { transform: [{ translateY: dot3 }] }]} />
+    <View style={styles.loader}>
+      <Animated.View style={[styles.loaderDot, { backgroundColor: LOADER_CYAN, transform: [{ translateX: xBack }, { scale: backScale }] }]} />
+      <Animated.View style={[styles.loaderDot, { backgroundColor: TIKTOK_ACCENT, transform: [{ translateX: x }, { scale: frontScale }] }]} />
     </View>
   );
 }
@@ -99,38 +59,13 @@ function WaitCard({ cardOpacity, cardScale, message, subtitle }: {
 }) {
   return (
     <Animated.View style={[styles.card, { opacity: cardOpacity, transform: [{ scale: cardScale }] }]}>
-      <LinearGradient colors={["#1a0533", "#2d0b5a", "#1a1a2e"]} style={styles.gradient}>
-
-        <View style={styles.iconRingWrap}>
-          <PulsingRing size={120} color="rgba(251,191,36,0.5)" delay={0}   />
-          <PulsingRing size={120} color="rgba(251,191,36,0.3)" delay={500} />
-          <View style={styles.iconCircle}>
-            <MaterialCommunityIcons name="timer-sand" size={36} color="#fbbf24" />
-          </View>
-        </View>
-
-        <CustomText
-          variant="h5"
-          textColor="#ffe89e"
-          className="text-center"
-          sizeDelta={4}
-          style={styles.title}
-        >
-          {message}
-        </CustomText>
-
-        <CustomText
-          variant="footnote"
-          textColor="rgba(255,255,255,0.55)"
-          className="text-center"
-          style={styles.subtitle}
-        >
-          {subtitle}
-        </CustomText>
-
-        <DotsIndicator />
-
-      </LinearGradient>
+      <SwapLoader />
+      <CamText variant="title" center style={styles.title}>
+        {message}
+      </CamText>
+      <CamText variant="subtitle" center color={TT.text2}>
+        {subtitle}
+      </CamText>
     </Animated.View>
   );
 }
@@ -203,57 +138,37 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: 32,
   },
+  // TikTok look: a dark translucent card, white text, grey subtitle.
   card: {
-    borderRadius: 28,
-    overflow: "hidden",
-    borderWidth: 1.5,
-    borderColor: "rgba(180,120,255,0.3)",
-    shadowColor: "#9333ea",
-    shadowOpacity: 0.45,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 20,
     width: "100%",
-    maxWidth: 340,
-  },
-  gradient: {
-    paddingVertical: 36,
-    paddingHorizontal: 32,
+    maxWidth: 320,
     alignItems: "center",
-  },
-  iconRingWrap: {
-    width: 88,
-    height: 88,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 24,
-  },
-  iconCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: "rgba(40,22,8,0.95)",
-    borderWidth: 2,
-    borderColor: "rgba(251,191,36,0.6)",
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#fbbf24",
-    shadowOpacity: 0.6,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 0 },
-    elevation: 10,
+    gap: 10,
+    paddingVertical: 28,
+    paddingHorizontal: 24,
+    borderRadius: 16,
+    backgroundColor: TT.surface,
+    borderWidth: 1,
+    borderColor: TT.line,
+    shadowColor: "#000",
+    shadowOpacity: 0.35,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 16,
   },
   title: {
-    fontFamily: "SofiaSansExtraCondensed-Bold",
-    marginBottom: 8,
+    marginTop: 8,
   },
-  subtitle: {
-    fontFamily: "Onest-SemiBold",
-    marginBottom: 20,
-  },
-  dotsRow: {
-    flexDirection: "row",
+  loader: {
+    width: LOADER_DOT * 2 + LOADER_SHIFT * 2,
+    height: LOADER_DOT + 8,
     alignItems: "center",
     justifyContent: "center",
+  },
+  loaderDot: {
+    position: "absolute",
+    width: LOADER_DOT,
+    height: LOADER_DOT,
+    borderRadius: LOADER_DOT / 2,
   },
 });

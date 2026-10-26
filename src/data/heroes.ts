@@ -213,7 +213,7 @@ export const HEROES: ICharacter[] = [
     winQuotes: [
       "Predicted. Perfected. Played you.",
       "I’m cosmic, you’re comic.",
-      "Told you the stars don’t lie — but I do.",
+      "Told you the stars don’t lie - but I do.",
       "I don’t guess. I astrologize.",
       "Guess the stars were in my DMs again.",
     ],
@@ -296,10 +296,10 @@ export const HEROES: ICharacter[] = [
     ],
     winQuotes: [
       "Proof you can win AND get a tan.",
-      "Crushed it — now back to pretending to work!",
+      "Crushed it - now back to pretending to work!",
       "Winning from a beach hits different.",
       "Told you productivity peaks with piña coladas.",
-      "GGs—now I can go brag in my Slack huddle.",
+      "GGs-now I can go brag in my Slack huddle.",
       "Outplayed you between back-to-back standups.",
       "I won. Now back to pretending I’m ‘on a call’.",
     ],
@@ -341,7 +341,7 @@ export const HEROES: ICharacter[] = [
     ],
     winQuotes: [
       "Victory? That’s passive income, baby.",
-      "Like Bitcoin in 2011 — I’m unstoppable.",
+      "Like Bitcoin in 2011 - I’m unstoppable.",
       "Chart’s up, I’m up!",
       "You just got outperformed by a guy who pays rent in crypto.",
       "Certified win. Screenshotting it for my Discord bio.",
@@ -381,7 +381,7 @@ export const HEROES: ICharacter[] = [
       "Y’all lucky to play with a genius like me.",
       "I cured stupidity once. You’re welcome.",
       "If I don't win, this game loses credibility.",
-      "I’m not wrong, ever — I’m just ahead of your intelligence.",
+      "I’m not wrong, ever - I’m just ahead of your intelligence.",
       "Imma let you play, but I’m the best player of all time.",
     ],
     winQuotes: [
@@ -465,7 +465,7 @@ export const HEROES: ICharacter[] = [
       "Y’all lucky to play with a genius like me.",
       "I cured stupidity once. You’re welcome.",
       "If I don't win, this game loses credibility.",
-      "I’m not wrong, ever — I’m just ahead of your intelligence.",
+      "I’m not wrong, ever - I’m just ahead of your intelligence.",
       "Imma let you play, but I’m the best player of all time.",
     ],
     winQuotes: [
@@ -507,7 +507,7 @@ export const HEROES: ICharacter[] = [
       "Y’all lucky to play with a genius like me.",
       "I cured stupidity once. You’re welcome.",
       "If I don't win, this game loses credibility.",
-      "I’m not wrong, ever — I’m just ahead of your intelligence.",
+      "I’m not wrong, ever - I’m just ahead of your intelligence.",
       "Imma let you play, but I’m the best player of all time.",
     ],
     winQuotes: [
@@ -598,16 +598,16 @@ export const HEROES: ICharacter[] = [
       "Y’all lucky to play with a genius like me.",
       "I cured stupidity once. You’re welcome.",
       "If I don't win, this game loses credibility.",
-      "I’m not wrong, ever — I’m just ahead of your intelligence.",
+      "I’m not wrong, ever - I’m just ahead of your intelligence.",
       "Imma let you play, but I’m the best player of all time.",
     ],
     winQuotes: [
       "It’s not ego if you’re right. Which I am. Kinda.",
       "Another W for the smartest jar in the game.",
-      "They doubted me. And now look — still doubting.",
+      "They doubted me. And now look - still doubting.",
       "Big brain moves only. Literally.",
       "This win? Predicted it. Manifested it. Deserved it.",
-      "Everyone asks what I'd do if I lost. Joke’s on them—we’ll never find out.",
+      "Everyone asks what I'd do if I lost. Joke’s on them-we’ll never find out.",
     ],
     loseQuotes: [
       "I let y’all win for educational purposes.",
@@ -641,7 +641,7 @@ export const HEROES: ICharacter[] = [
       "Y’all lucky to play with a genius like me.",
       "I cured stupidity once. You’re welcome.",
       "If I don't win, this game loses credibility.",
-      "I’m not wrong, ever — I’m just ahead of your intelligence.",
+      "I’m not wrong, ever - I’m just ahead of your intelligence.",
       "Imma let you play, but I’m the best player of all time.",
     ],
     winQuotes: [
@@ -729,7 +729,7 @@ export const HEROES: ICharacter[] = [
       "Y’all lucky to play with a genius like me.",
       "I cured stupidity once. You’re welcome.",
       "If I don't win, this game loses credibility.",
-      "I’m not wrong, ever — I’m just ahead of your intelligence.",
+      "I’m not wrong, ever - I’m just ahead of your intelligence.",
       "Imma let you play, but I’m the best player of all time.",
     ],
     winQuotes: [
@@ -771,7 +771,7 @@ export const HEROES: ICharacter[] = [
       "Y’all lucky to play with a genius like me.",
       "I cured stupidity once. You’re welcome.",
       "If I don't win, this game loses credibility.",
-      "I’m not wrong, ever — I’m just ahead of your intelligence.",
+      "I’m not wrong, ever - I’m just ahead of your intelligence.",
       "Imma let you play, but I’m the best player of all time.",
     ],
     winQuotes: [
@@ -790,7 +790,7 @@ export const HEROES: ICharacter[] = [
       "This defeat is temporary. My glow is eternal.",
       "Oof. That was slipperier than expected.",
       "This is a smear campaign… like literally, I left oil everywhere.",
-      "That’s not a loss — that’s just bad PR, baby.",
+      "That’s not a loss - that’s just bad PR, baby.",
       "Y’all acting like you’ve never lost in designer silk.",
       "They tried to cancel me, but I just rebranded.",
       "This L better not show up on TMZ.",
@@ -869,7 +869,7 @@ export const HEROES: ICharacter[] = [
       "Y’all lucky to play with a genius like me.",
       "I cured stupidity once. You’re welcome.",
       "If I don't win, this game loses credibility.",
-      "I’m not wrong, ever — I’m just ahead of your intelligence.",
+      "I’m not wrong, ever - I’m just ahead of your intelligence.",
       "Imma let you play, but I’m the best player of all time.",
     ],
     winQuotes: [

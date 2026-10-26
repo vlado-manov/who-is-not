@@ -1,6 +1,14 @@
-import React, { useState } from "react";
-import { ImageSourcePropType, Pressable, StyleSheet, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  Animated,
+  Easing,
+  ImageSourcePropType,
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import AppImage from "../AppImage";
@@ -46,17 +54,155 @@ const TOP_GAP = SCREEN_TOP_BAR_TOP_GAP;
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
-/** One top-bar button: a rounded dark tile with a white icon. */
+/**
+ * Colourful "candy" looks for the buttons people should notice: a glossy
+ * gradient tile with a white rim, a darker 3D edge and a small idle motion.
+ */
+export type TopButtonTone = "default" | "settings" | "store" | "dice";
+
+const CANDY: Record<
+  Exclude<TopButtonTone, "default">,
+  { colors: [string, string]; edge: string; icon: IconName }
+> = {
+  settings: { colors: ["#4FE0FF", "#2B6BFF"], edge: "#1B3FA8", icon: "settings-sharp" },
+  store: { colors: ["#FF6FB1", "#FF8A1F"], edge: "#B83A16", icon: "bag-handle" },
+  dice: { colors: ["#9BFF6A", "#15B85A"], edge: "#0C6B33", icon: "dice" },
+};
+
+/** How long one full turn takes for the buttons that keep spinning. */
+const SPIN_MS: Partial<Record<TopButtonTone, number>> = { settings: 9000, dice: 2400 };
+
+/** A glossy candy tile; the gear turns slowly, the dice keeps rolling, the bag hops now and then. */
+function CandyButton({ tone, pressed }: { tone: Exclude<TopButtonTone, "default">; pressed: boolean }) {
+  const look = CANDY[tone];
+  const idle = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const spinMs = SPIN_MS[tone];
+    const loop =
+      spinMs
+        ? Animated.loop(
+            Animated.timing(idle, { toValue: 1, duration: spinMs, easing: Easing.linear, useNativeDriver: true }),
+          )
+        : Animated.loop(
+            Animated.sequence([
+              Animated.delay(2600),
+              Animated.timing(idle, { toValue: 1, duration: 160, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+              Animated.spring(idle, { toValue: 0, speed: 16, bounciness: 14, useNativeDriver: true }),
+            ]),
+          );
+    loop.start();
+    return () => loop.stop();
+  }, [idle, tone]);
+
+  const iconMotion =
+    SPIN_MS[tone]
+      ? { transform: [{ rotate: idle.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }] }
+      : {
+          transform: [
+            { translateY: idle.interpolate({ inputRange: [0, 1], outputRange: [0, -5] }) },
+            { rotate: idle.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "-10deg"] }) },
+          ],
+        };
+
+  return (
+    <View style={[styles.candy, { boxShadow: `0px ${pressed ? 1 : 4}px 0px ${look.edge}` }, pressed && styles.candyPressed]}>
+      <LinearGradient colors={look.colors} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={styles.candyFill}>
+        {/* Glossy highlight across the top. */}
+        <View pointerEvents="none" style={styles.candyShine} />
+        <Animated.View style={iconMotion}>
+          <Ionicons name={look.icon} size={ICON + 2} color="#FFFFFF" style={styles.candyIcon} />
+        </Animated.View>
+      </LinearGradient>
+      {tone === "store" ? (
+        <View pointerEvents="none" style={styles.candySpark}>
+          <Ionicons name="sparkles" size={13} color="#FFE45C" />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * The player's picture on the main menu: the chosen hero's portrait in a
+ * circle with a slowly turning candy ring, a white rim, a 3D edge and a small
+ * person badge, matching the candy buttons.
+ */
+function ProfileAvatar({ image, pressed }: { image: ImageSourcePropType; pressed: boolean }) {
+  const spin = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.timing(spin, { toValue: 1, duration: 6000, easing: Easing.linear, useNativeDriver: true }),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [spin]);
+
+  return (
+    <View style={[styles.avatarWrap, pressed && styles.candyPressed]}>
+      {/* The ring: a gradient disc turning behind the picture. */}
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.avatarRing,
+          { transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }] },
+        ]}
+      >
+        <LinearGradient
+          colors={["#FF4FA3", "#FF8A1F", "#FFD23F", "#FF4FA3"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+      </Animated.View>
+      <View style={styles.avatarCircle}>
+        <AppImage
+          source={image}
+          contentFit="cover"
+          // Hero portraits are tall: keep the face, not the chest.
+          contentPosition="top"
+          style={styles.avatarImage}
+        />
+        <View pointerEvents="none" style={styles.avatarShine} />
+      </View>
+      <View pointerEvents="none" style={styles.avatarBadge}>
+        <Ionicons name="person" size={11} color="#FFFFFF" />
+      </View>
+    </View>
+  );
+}
+
+/** One top-bar button: a rounded dark tile with a white icon, or a candy tile. */
 export function ScreenTopButton({
   icon,
   label,
   onPress,
+  tone = "default",
 }: {
   icon: IconName;
   label: string;
   onPress: () => void;
+  tone?: TopButtonTone;
 }) {
   const [pressed, setPressed] = useState(false);
+
+  if (tone !== "default") {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        hitSlop={8}
+        onPressIn={() => setPressed(true)}
+        onPressOut={() => setPressed(false)}
+        onPress={() => {
+          AudioManager.playButtonClick();
+          onPress();
+        }}
+      >
+        <CandyButton tone={tone} pressed={pressed} />
+      </Pressable>
+    );
+  }
 
   return (
     <Pressable
@@ -97,6 +243,7 @@ export default function ScreenTopBar({
 }: Props) {
   const insets = useSafeAreaInsets();
   const backOnly = variant === "soloBackFromCenter";
+  const [avatarPressed, setAvatarPressed] = useState(false);
 
   return (
     <View
@@ -116,6 +263,7 @@ export default function ScreenTopBar({
             icon="settings-outline"
             label="Settings"
             onPress={onSettings}
+            tone="settings"
           />
         )}
         {onStore && (
@@ -123,6 +271,7 @@ export default function ScreenTopBar({
             icon="bag-handle-outline"
             label={storeAccessibilityLabel}
             onPress={onStore}
+            tone="store"
           />
         )}
       </View>
@@ -133,20 +282,14 @@ export default function ScreenTopBar({
               accessibilityRole="button"
               accessibilityLabel="Profile"
               hitSlop={8}
+              onPressIn={() => setAvatarPressed(true)}
+              onPressOut={() => setAvatarPressed(false)}
               onPress={() => {
                 AudioManager.playButtonClick();
                 onProfile();
               }}
             >
-              <View style={styles.avatar}>
-                <AppImage
-                  source={profileImage}
-                  contentFit="cover"
-                  // Hero portraits are tall: keep the face, not the chest.
-                  contentPosition="top"
-                  style={styles.avatarImage}
-                />
-              </View>
+              <ProfileAvatar image={profileImage} pressed={avatarPressed} />
             </Pressable>
           ) : (
             <ScreenTopButton
@@ -160,6 +303,7 @@ export default function ScreenTopBar({
               icon="settings-outline"
               label="Settings"
               onPress={onSettings}
+              tone="settings"
             />
           )}
         </View>
@@ -195,17 +339,95 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.22)",
   },
-  // Just the picture: no frame, no rounding, no backing tile.
-  avatar: {
+  avatarWrap: {
     width: AVATAR,
     height: AVATAR,
+    borderRadius: AVATAR / 2,
+    alignItems: "center",
+    justifyContent: "center",
+    boxShadow: "0px 4px 0px rgba(120,30,60,0.55), 0px 0px 14px rgba(255,120,80,0.45)",
+  },
+  avatarRing: {
+    position: "absolute",
+    width: AVATAR,
+    height: AVATAR,
+    borderRadius: AVATAR / 2,
+    overflow: "hidden",
+  },
+  avatarCircle: {
+    width: AVATAR - 8,
+    height: AVATAR - 8,
+    borderRadius: (AVATAR - 8) / 2,
+    borderWidth: 2.5,
+    borderColor: "#FFFFFF",
+    overflow: "hidden",
+    backgroundColor: "#2A1A4A",
   },
   avatarImage: {
     width: "100%",
     height: "100%",
   },
+  avatarShine: {
+    position: "absolute",
+    top: 2,
+    left: 8,
+    right: 8,
+    height: "34%",
+    borderRadius: 20,
+    backgroundColor: "rgba(255,255,255,0.18)",
+  },
+  avatarBadge: {
+    position: "absolute",
+    right: -2,
+    bottom: -2,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#2B6BFF",
+    borderWidth: 2,
+    borderColor: "#FFFFFF",
+  },
   pressed: {
     opacity: 0.7,
     transform: [{ scale: 0.94 }],
+  },
+  candy: {
+    width: BUTTON + 4,
+    height: BUTTON + 4,
+    borderRadius: 16,
+    borderWidth: 2.5,
+    borderColor: "#FFFFFF",
+    marginBottom: 4,
+  },
+  candyPressed: {
+    transform: [{ translateY: 3 }, { scale: 0.96 }],
+  },
+  candyFill: {
+    flex: 1,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  candyShine: {
+    position: "absolute",
+    top: 2,
+    left: 5,
+    right: 5,
+    height: "42%",
+    borderRadius: 10,
+    backgroundColor: "rgba(255,255,255,0.32)",
+  },
+  candyIcon: {
+    textShadowColor: "rgba(0,0,0,0.25)",
+    textShadowOffset: { width: 0, height: 1.5 },
+    textShadowRadius: 2,
+  },
+  candySpark: {
+    position: "absolute",
+    top: -7,
+    right: -7,
   },
 });

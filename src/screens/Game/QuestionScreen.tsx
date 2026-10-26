@@ -63,6 +63,7 @@ import {
 } from "../../constants/onlineLobby";
 import OnlineWaitPlayersOverlay from "../../components/online/OnlineWaitPlayersOverlay";
 import { reportMultiplayerDiagnostic } from "../../utils/multiplayerDiagnostics";
+import { TIKTOK_ACCENT } from "../../constants/tiktokTheme";
 
 type Nav = StackNavigationProp<GameStackParamList, "Question">;
 type R = RouteProp<GameStackParamList, "Question">;
@@ -525,8 +526,8 @@ const QuestionScreen = () => {
                         maxLength={OPEN_INPUT_MAX_LEN}
                         placeholder={t("question_open_placeholder")}
                         placeholderTextColor="rgba(255,255,255,0.55)"
-                        selectionColor="#FE2C55"
-                        cursorColor="#FE2C55"
+                        selectionColor={TIKTOK_ACCENT}
+                        cursorColor={TIKTOK_ACCENT}
                         keyboardAppearance="dark"
                         autoCapitalize="characters"
                         autoCorrect={false}
@@ -785,6 +786,8 @@ const QuestionScreen = () => {
                 maxLength={4}
                 bottomInset={insets.bottom}
                 onClose={() => setKeyboardVisible(false)}
+                onConfirm={handleSubmitNumber}
+                confirmDisabled={!numberAnswer}
               />
             )}
 
@@ -825,6 +828,8 @@ const QuestionScreen = () => {
                       maxLength={OPEN_INPUT_MAX_LEN}
                       capitalize="characters"
                       onClose={() => setKeyboardVisible(false)}
+                      onConfirm={handleSubmitOpen}
+                      confirmDisabled={!openAnswer.trim()}
                     />
                   </View>
                 )}

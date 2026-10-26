@@ -14,6 +14,7 @@ import { Ionicons } from "@expo/vector-icons";
 
 import AudioManager from "../../utils/audioManager";
 import { CAM_FONT, CAM_TEXT, CAM_UI } from "../../screens/Cam/cam.constants";
+import { TIKTOK_ON_ACCENT } from "../../constants/tiktokTheme";
 
 /**
  * `primary` = TikTok red, `secondary` = translucent grey, `light` = white (for
@@ -95,7 +96,11 @@ export default function CamButton({
   const press = useCamPressScale();
   const isSecondary = variant === "secondary";
   const labelColor =
-    variant === "light" || variant === "fill" ? CAM_UI.lightText : CAM_TEXT;
+    variant === "light" || variant === "fill"
+      ? CAM_UI.lightText
+      : variant === "primary"
+        ? TIKTOK_ON_ACCENT
+        : CAM_TEXT;
 
   return (
     <Animated.View

@@ -719,7 +719,7 @@ export default function DevButtonLabScreen() {
           <View style={{ marginBottom: GAP }}>
             <ExpButton
               title="OBSIDIAN"
-              note="iOS dark gray · 1px white/8% border · no glow — pure depth"
+              note="iOS dark gray · 1px white/8% border · no glow - pure depth"
               onPress={nextBg}
               gradientColors={["#1c1c1e", "#2c2c2e"]}
               borderColor="rgba(255,255,255,0.08)"

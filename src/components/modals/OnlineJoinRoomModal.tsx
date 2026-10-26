@@ -3,7 +3,6 @@ import {
   View,
   Modal,
   Pressable,
-  TextInput,
   StyleSheet,
   KeyboardAvoidingView,
   Platform,
@@ -12,7 +11,9 @@ import {
   Easing,
 } from "react-native";
 import { useTranslation } from "react-i18next";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import CustomText from "../common/CustomText";
+import GameKeyboard, { getGameKeyboardHeight } from "../game/GameKeyboard";
 import LightPlate from "../cam/LightPlate";
 import { UiStyleProvider } from "../../context/UiStyleContext";
 import { TTL } from "../../constants/tiktokTheme";
@@ -53,6 +54,9 @@ export default function OnlineJoinRoomModal({
   const { hasOnlinePerk } = useEntitlements();
 
   const [codeInput, setCodeInput] = useState("");
+  /** The game's own keyboard (codes: digits + Latin letters); open on start. */
+  const [keyboardVisible, setKeyboardVisible] = useState(true);
+  const insets = useSafeAreaInsets();
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
 
@@ -63,6 +67,7 @@ export default function OnlineJoinRoomModal({
     if (!visible) return;
     setJoinError(null);
     setCodeInput("");
+    setKeyboardVisible(true);
     scaleAnim.setValue(0.3);
     opacityAnim.setValue(0);
     Animated.parallel([
@@ -144,7 +149,13 @@ export default function OnlineJoinRoomModal({
           style={styles.kb}
         >
           <Pressable
-            style={styles.plateModalBackdrop}
+            style={[
+              styles.plateModalBackdrop,
+              // Keep the card above the game keyboard.
+              keyboardVisible && {
+                paddingBottom: getGameKeyboardHeight("code") + insets.bottom,
+              },
+            ]}
             onPress={() => {
               AudioManager.playButtonClick();
               onDismiss();
@@ -193,18 +204,22 @@ export default function OnlineJoinRoomModal({
                   >
                     {t("online_join_field_label")}
                   </CustomText>
-                  <View style={styles.joinInputWrap}>
-                    <TextInput
-                      value={codeInput}
-                      onChangeText={(txt) => setCodeInput(txt.toUpperCase())}
-                      placeholder={t("online_join_input_placeholder")}
-                      placeholderTextColor={TTL.text2}
-                      maxLength={CODE_LEN}
-                      autoCapitalize="characters"
-                      autoCorrect={false}
-                      style={styles.joinCodeInput}
-                    />
-                  </View>
+                  <Pressable
+                    style={styles.joinInputWrap}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("online_join_field_label")}
+                    onPress={() => setKeyboardVisible(true)}
+                  >
+                    <CustomText
+                      style={[
+                        styles.joinCodeInput,
+                        !codeInput && { color: TTL.text2 },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {codeInput || t("online_join_input_placeholder")}
+                    </CustomText>
+                  </Pressable>
                   {joinError ? (
                     <CustomText
                       variant="p-small"
@@ -264,6 +279,25 @@ export default function OnlineJoinRoomModal({
               </Animated.View>
             </Pressable>
           </Pressable>
+          {keyboardVisible && (
+            <View style={styles.keyboard}>
+              <GameKeyboard
+                layout="code"
+                theme="tiktok"
+                value={codeInput}
+                onChangeText={(txt) => setCodeInput(txt.toUpperCase())}
+                maxLength={CODE_LEN}
+                bottomInset={insets.bottom}
+                onClose={() => setKeyboardVisible(false)}
+                onConfirm={() => {
+                  if (normalizedCode.length !== CODE_LEN || joining) return;
+                  AudioManager.playButtonClick();
+                  void handleJoin();
+                }}
+                confirmDisabled={joining || normalizedCode.length !== CODE_LEN}
+              />
+            </View>
+          )}
         </KeyboardAvoidingView>
       </UiStyleProvider>
     </Modal>
@@ -272,6 +306,7 @@ export default function OnlineJoinRoomModal({
 
 const styles = StyleSheet.create({
   kb: { flex: 1 },
+  keyboard: { position: "absolute", left: 0, right: 0, bottom: 0 },
   plateModalBackdrop: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.5)",

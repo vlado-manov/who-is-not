@@ -807,7 +807,7 @@ function EmptyPackCard() {
         {/* Text */}
         <View style={EP.textWrap}>
           <CustomText style={EP.title}>
-            Your pack is empty — be the legend 🎉
+            Your pack is empty - be the legend 🎉
           </CustomText>
           <CustomText style={EP.body}>
             Write questions only your crew gets. The more personal, the louder

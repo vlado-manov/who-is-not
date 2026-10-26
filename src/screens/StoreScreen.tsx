@@ -14,7 +14,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import FullBleedStack from "../components/FullBleedStack";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import { navigateBackSafe } from "../navigation/navigateBackSafe";
 import { StackNavigationProp } from "@react-navigation/stack";
 import { useQuery } from "@tanstack/react-query";
@@ -746,6 +746,14 @@ const StoreScreen = () => {
     staleTime: 5 * 60_000,
   });
 
+  const demoUnlockedIds = useDemoUnlocks((s) => s.ids);
+  const userUnlockedIds = useAuthStore((s) => s.user.unlockedCharacterIds);
+  /** Everything this player already has (server, login, this session) — never offered. */
+  const ownedIds = useMemo(
+    () => new Set([...(userUnlockedIds ?? []), ...demoUnlockedIds]),
+    [userUnlockedIds, demoUnlockedIds],
+  );
+
   const paidHeroes = useMemo((): StoreHeroItem[] => {
     const byCharId = new Map(
       catalogProducts
@@ -760,8 +768,10 @@ const StoreScreen = () => {
           },
         ]),
     );
+    // Maniac Package owns every hero: nothing to sell.
+    if (isExpert) return [];
     return heroes
-      .filter((h) => !h.free && !h.unlocked)
+      .filter((h) => !h.free && !isUnlockedFor(h, ownedIds))
       .map((h) => {
         const cat = byCharId.get(h.id);
         return {
@@ -773,17 +783,16 @@ const StoreScreen = () => {
           }),
         };
       });
-  }, [heroes, catalogProducts]);
+  }, [heroes, catalogProducts, ownedIds, isExpert]);
 
   // ── Bundles: which are offered, at what price, and what each unlocks ───────
   /**
    * Outfits for sale: sold (buy or "buy or earn"), not yet owned, and only for
    * heroes the player already has — a skin needs its hero.
    */
-  const demoUnlockedIds = useDemoUnlocks((s) => s.ids);
-  const userUnlockedIds = useAuthStore((s) => s.user.unlockedCharacterIds);
   const skinsForSale = useMemo(() => {
-    const owned = new Set([...(userUnlockedIds ?? []), ...demoUnlockedIds]);
+    if (isExpert) return [];
+    const owned = ownedIds;
     const out: { skin: ICharacter; hero: ICharacter }[] = [];
     heroes.forEach((hero) => {
       if (!isUnlockedFor(hero, owned)) return;
@@ -795,7 +804,7 @@ const StoreScreen = () => {
       });
     });
     return out;
-  }, [heroes, userUnlockedIds, demoUnlockedIds]);
+  }, [heroes, ownedIds, isExpert]);
 
   const handleSkinBuy = async (skin: ICharacter, hero: ICharacter) => {
     const info = unlockOf(skin);
@@ -954,6 +963,18 @@ const StoreScreen = () => {
     }).catch(() => {});
   };
 
+  // Opened from Profile's "Support the game": the same as tapping "Support the
+  // dev" here. Once per opening (the param is cleared so going back and forth
+  // does not repeat it).
+  const route = useRoute<RouteProp<OnboardingStackParamList, "Store">>();
+  const donateOnOpen = route.params?.donate === true;
+  useEffect(() => {
+    if (!donateOnOpen) return;
+    navigation.setParams({ donate: undefined });
+    void handleDonate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [donateOnOpen]);
+
   // There is no donation product yet, so only the preview flow exists: in dev
   // builds the button plays "processing" and the thank-you; in release builds it
   // does nothing until a product is wired here.
@@ -1046,7 +1067,6 @@ const StoreScreen = () => {
                   delay={140}
                 />
                 <ExpertComponent
-                  heroCount={heroes.length}
                   onSelect={(plan) => void handleTierBuy(plan)}
                   loading={isLoading}
                 />

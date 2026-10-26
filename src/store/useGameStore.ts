@@ -134,6 +134,8 @@ type GameState = {
   onlineIsHost?: boolean;
   /** Host’s UI language for this session (question copy + i18n). Set at lobby start. */
   onlineSessionLanguage?: string;
+  /** The host has the Maniac Package: everyone in this room may pick any hero. Set at lobby start. */
+  onlineAllHeroes?: boolean;
   phase: Phase;
   players: Player[];
   round: number; // брой завършени рундове
@@ -191,6 +193,7 @@ type GameState = {
   /** After lobby: set table size and reset round state; keeps ONLINE session + gameId. */
   prepareOnlineGameFromLobby: (playerCount: number) => void;
   setOnlineSessionLanguage: (lang: string | undefined) => void;
+  setOnlineAllHeroes: (all: boolean) => void;
   /** Apply host round snapshot (guests only; same questions/impostor for everyone). */
   applyRoundSnapshot: (snapshot: MultiplayerRoundStateSnapshot) => void;
   setGameQuestions: (questions: IQuestion[]) => void;
@@ -239,6 +242,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   onlineWsToken: undefined,
   onlineIsHost: undefined,
   onlineSessionLanguage: undefined,
+  onlineAllHeroes: undefined,
   phase: "lobby",
   players: [],
   round: 0,
@@ -277,11 +281,13 @@ export const useGameStore = create<GameState>((set, get) => ({
       onlinePlayerId: p.playerId,
       onlineIsHost: p.isHost,
       onlineSessionLanguage: undefined,
+      onlineAllHeroes: undefined,
       phase: "lobby",
     });
   },
 
   setOnlineSessionLanguage: (lang) => set({ onlineSessionLanguage: lang }),
+  setOnlineAllHeroes: (all) => set({ onlineAllHeroes: all }),
 
   applyRoundSnapshot: (snapshot) =>
     set({

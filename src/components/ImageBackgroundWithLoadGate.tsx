@@ -34,6 +34,8 @@ type Props = Omit<ImageBackgroundProps, "onLoad"> & {
   underlayColor?: string;
   /** Изключва размития overlay (по подразбиране е включен). */
   noBlur?: boolean;
+  /** How strong the blur over the picture is (default 10). */
+  blurIntensity?: number;
 };
 
 export default function ImageBackgroundWithLoadGate({
@@ -43,6 +45,7 @@ export default function ImageBackgroundWithLoadGate({
   showChildrenWhileLoading = false,
   underlayColor,
   noBlur = false,
+  blurIntensity = 10,
   ...rest
 }: Props) {
   const [loaded, setLoaded] = useState(false);
@@ -86,7 +89,7 @@ export default function ImageBackgroundWithLoadGate({
         />
         {!noBlur && (
           <BlurView
-            intensity={10}
+            intensity={blurIntensity}
             tint="dark"
             style={[StyleSheet.absoluteFill, { zIndex: 2 }]}
             pointerEvents="none"
@@ -125,7 +128,7 @@ export default function ImageBackgroundWithLoadGate({
       >
         {!noBlur && (
           <BlurView
-            intensity={10}
+            intensity={blurIntensity}
             tint="dark"
             style={StyleSheet.absoluteFill}
             pointerEvents="none"

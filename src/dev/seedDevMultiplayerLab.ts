@@ -48,6 +48,17 @@ function resolveHeroId(slug: string, fallbackId: string): string {
   return heroes.find((h) => h.slug === slug)?.id ?? fallbackId;
 }
 
+/**
+ * A pick from the lab's hero list as player fields: a skin plays as its hero
+ * wearing that skin (the hero id is what is claimed / taken).
+ */
+function heroFields(id: string): { characterId: string; skinId?: string } {
+  const parent = useHeroesStore
+    .getState()
+    .heroes.find((h) => (h.skins ?? []).some((s) => s.id === id));
+  return parent ? { characterId: parent.id, skinId: id } : { characterId: id };
+}
+
 function resolveRandomHeroId(excludeId?: string): string {
   const heroes = useHeroesStore.getState().heroes;
   const pool = excludeId ? heroes.filter((h) => h.id !== excludeId) : heroes;
@@ -231,10 +242,10 @@ export function seedRevealLose(heroId?: string) {
     round: 0,
     players: [
       { id: DEV_IDS.local, name: "Kai", characterId: resolveHeroId("mrgoodtime", vanessaId), connected: true, isHost: true },
-      { id: DEV_IDS.p2,    name: "George", characterId: impostorId, connected: true },
+      { id: DEV_IDS.p2,    name: "George", ...heroFields(impostorId), connected: true },
       { id: DEV_IDS.p3,    name: "Maria",   characterId: resolveHeroId("remote-susie", vanessaId), connected: true },
     ],
-    takenCharacters: [vanessaId, impostorId],
+    takenCharacters: [vanessaId, heroFields(impostorId).characterId],
     gameSettings: defaultSettings(),
     gameQuestions: DEV_STUB_QUESTIONS,
     currentBaseQuestionId: "dev-q1",
@@ -272,10 +283,10 @@ export function seedRevealWin(heroId?: string) {
     round: 0,
     players: [
       { id: DEV_IDS.local, name: "Kai", characterId: resolveHeroId("mrgoodtime", vanessaId), connected: true, isHost: true },
-      { id: DEV_IDS.p2,    name: "George", characterId: impostorId, connected: true },
+      { id: DEV_IDS.p2,    name: "George", ...heroFields(impostorId), connected: true },
       { id: DEV_IDS.p3,    name: "Maria",   characterId: resolveHeroId("remote-susie", vanessaId), connected: true },
     ],
-    takenCharacters: [vanessaId, impostorId],
+    takenCharacters: [vanessaId, heroFields(impostorId).characterId],
     gameSettings: defaultSettings(),
     gameQuestions: DEV_STUB_QUESTIONS,
     currentBaseQuestionId: "dev-q1",
@@ -340,42 +351,10 @@ export function seedPlayerDeathContinue(heroId?: string) {
     round: 0,
     players: [
       { id: DEV_IDS.local, name: "You",       characterId: vanessaId, connected: true, isHost: true },
-      { id: DEV_IDS.p2,    name: "George", characterId: deadHeroId, connected: true },
+      { id: DEV_IDS.p2,    name: "George", ...heroFields(deadHeroId), connected: true },
       { id: DEV_IDS.p3,    name: "Maria",   characterId: resolveHeroId("remote-susie", vanessaId), connected: true },
     ],
-    takenCharacters: [vanessaId, deadHeroId],
-    gameSettings: defaultSettings(),
-    gameQuestions: DEV_STUB_QUESTIONS,
-    currentBaseQuestionId: "dev-q1",
-    currentOddQuestionId: "dev-q2",
-    oddOneId: DEV_IDS.p2,
-    questionType: "pick",
-    isBonusRound: false,
-    questionNameTarget: null,
-    impostorNameSubstitute: null,
-    answers: {},
-    votes: {},
-    usedQuestionIds: ["dev-q1", "dev-q2"],
-  });
-  store.initLives();
-}
-
-export function seedPlayerDeathGameOver() {
-  const vanessaId = resolveVanessaId();
-  const randomId = resolveRandomHeroId(vanessaId);
-  const store = useGameStore.getState();
-  store.reset();
-  store.set({
-    mode: "LOCAL",
-    gameId: `dev_${Date.now()}`,
-    phase: "answering",
-    round: 0,
-    players: [
-      { id: DEV_IDS.local, name: "You",       characterId: vanessaId, connected: true, isHost: true },
-      { id: DEV_IDS.p2,    name: "George", characterId: randomId,  connected: true },
-      { id: DEV_IDS.p3,    name: "Maria",   characterId: resolveHeroId("remote-susie", vanessaId), connected: true },
-    ],
-    takenCharacters: [vanessaId, randomId],
+    takenCharacters: [vanessaId, heroFields(deadHeroId).characterId],
     gameSettings: defaultSettings(),
     gameQuestions: DEV_STUB_QUESTIONS,
     currentBaseQuestionId: "dev-q1",
@@ -468,11 +447,11 @@ export function seedWinnerCelebration(heroId?: string) {
     phase: "result",
     round: 5,
     players: [
-      { id: DEV_IDS.local, name: "Kai", characterId: winnerId,   connected: true, isHost: true },
+      { id: DEV_IDS.local, name: "Kai", ...heroFields(winnerId),   connected: true, isHost: true },
       { id: DEV_IDS.p2,    name: "George", characterId: resolveHeroId("uncle-vape", vanessaId), connected: true },
       { id: DEV_IDS.p3,    name: "Maria",   characterId: resolveHeroId("remote-susie", vanessaId), connected: true },
     ],
-    takenCharacters: [vanessaId, winnerId],
+    takenCharacters: [vanessaId, heroFields(winnerId).characterId],
     gameSettings: defaultSettings(),
     oddOneId: DEV_IDS.p2,
     votes: {
@@ -483,35 +462,6 @@ export function seedWinnerCelebration(heroId?: string) {
       [DEV_IDS.local]: 3,
       [DEV_IDS.p2]: 0,
       [DEV_IDS.p3]: 0,
-    },
-    gameQuestions: DEV_STUB_QUESTIONS,
-  });
-}
-
-/** Online-style eliminated panel inside Winner (EliminatedGameEndView). */
-export function seedWinnerEliminatedOnline() {
-  const vanessaId = resolveVanessaId();
-  const store = useGameStore.getState();
-  store.reset();
-  store.set({
-    mode: "ONLINE",
-    gameId: `dev_${Date.now()}`,
-    roomCode: "DEV00",
-    onlineRoomId: "dev-room",
-    onlinePlayerId: DEV_IDS.local,
-    onlineIsHost: false,
-    onlineWsToken: "dev",
-    onlineHostSecret: null,
-    phase: "result",
-    round: 3,
-    players: threePlayers(vanessaId),
-    takenCharacters: [vanessaId],
-    gameSettings: defaultSettings(),
-    oddOneId: DEV_IDS.p2,
-    lives: {
-      [DEV_IDS.local]: 0,
-      [DEV_IDS.p2]: 2,
-      [DEV_IDS.p3]: 2,
     },
     gameQuestions: DEV_STUB_QUESTIONS,
   });
@@ -532,27 +482,6 @@ export function seedRoundScreen() {
     gameQuestions: DEV_STUB_QUESTIONS,
   });
   store.initLives();
-}
-
-export function seedStandingsScreen() {
-  const vanessaId = resolveVanessaId();
-  const store = useGameStore.getState();
-  store.reset();
-  store.set({
-    mode: "LOCAL",
-    gameId: `dev_${Date.now()}`,
-    phase: "result",
-    round: 2,
-    players: threePlayers(vanessaId),
-    takenCharacters: [vanessaId],
-    gameSettings: defaultSettings(),
-    lives: {
-      [DEV_IDS.local]: 2,
-      [DEV_IDS.p2]: 3,
-      [DEV_IDS.p3]: 1,
-    },
-    gameQuestions: DEV_STUB_QUESTIONS,
-  });
 }
 
 /** Round screen — бонус рунд: `round` = завършени рундове; 4 ⇒ показва се „рунд 5“ + Bonus overlay. */
@@ -666,6 +595,47 @@ export function seedQuestionScreenOfType(type: QuestionTypeApi) {
   seedDevLabBaseForQuestionType(type);
 }
 
+const DEV_NAMES = ["Kai", "George", "Maria", "Lina", "Niko", "Sara", "Toma", "Eva", "Boris", "Mila"];
+const DEV_INPUT_ANSWERS = ["Sleep", "Party", "Coding", "Pizza", "Travel", "Gym", "Netflix", "Cats", "Karaoke", "Chess"];
+
+/**
+ * Results with the heroes chosen in the lab answering (in that order): one
+ * player per hero or skin, the second one is the impostor, made-up answers.
+ */
+/** One lab player per picked hero or skin (the first one is you, the host). */
+function playersFromHeroes(heroIds: string[]) {
+  return heroIds.map((heroId, i) => ({
+    id: i === 0 ? DEV_IDS.local : `dev-p${i + 1}`,
+    name: DEV_NAMES[i % DEV_NAMES.length],
+    ...heroFields(heroId),
+    connected: true,
+    ...(i === 0 ? { isHost: true } : {}),
+  }));
+}
+
+export function seedResultsScreenWithHeroes(type: QuestionTypeApi, heroIds: string[]) {
+  seedDevLabBaseForQuestionType(type);
+  const players = playersFromHeroes(heroIds);
+  const answerFor = (i: number): string => {
+    if (type === "pick") return players[(i + 1) % players.length].id;
+    if (type === "number") return String(Math.floor(Math.random() * 100) + 1);
+    if (type === "rate") return String(Math.floor(Math.random() * 10) + 1);
+    return DEV_INPUT_ANSWERS[i % DEV_INPUT_ANSWERS.length];
+  };
+  const store = useGameStore.getState();
+  store.set({
+    players,
+    takenCharacters: players.map((p) => p.characterId),
+    oddOneId: players[1]?.id ?? DEV_IDS.local,
+    answers: players.reduce<Record<string, string>>((all, p, i) => {
+      all[p.id] = answerFor(i);
+      return all;
+    }, {}),
+    phase: "discussion",
+  });
+  store.initLives();
+}
+
 export function seedResultsScreenOfType(type: QuestionTypeApi) {
   seedDevLabBaseForQuestionType(type);
   const answers: Record<string, string> =
@@ -703,9 +673,9 @@ export function seedResultsScreenOfType(type: QuestionTypeApi) {
  * for the intro + stopwatch duel. Both alive players use Remote Susie so her
  * deathmatch_image is shown for both heroes in the intro animation.
  */
-export function seedDeathMatchLocal() {
-  const randomId1 = resolveRandomHeroId();
-  const randomId2 = resolveRandomHeroId(randomId1);
+export function seedDeathMatchLocal(heroIds?: [string, string]) {
+  const randomId1 = heroIds?.[0] ?? resolveRandomHeroId();
+  const randomId2 = heroIds?.[1] ?? resolveRandomHeroId(randomId1);
   const store = useGameStore.getState();
   store.reset();
   store.set({
@@ -714,11 +684,11 @@ export function seedDeathMatchLocal() {
     phase: "result",
     round: 3,
     players: [
-      { id: DEV_IDS.local, name: "You",       characterId: randomId1, connected: true, isHost: true },
-      { id: DEV_IDS.p2,    name: "George", characterId: randomId2, connected: true },
-      { id: DEV_IDS.p3,    name: "Maria",   characterId: randomId1, connected: true },
+      { id: DEV_IDS.local, name: "You",       ...heroFields(randomId1), connected: true, isHost: true },
+      { id: DEV_IDS.p2,    name: "George", ...heroFields(randomId2), connected: true },
+      { id: DEV_IDS.p3,    name: "Maria",   ...heroFields(randomId1), connected: true },
     ],
-    takenCharacters: [randomId1, randomId2],
+    takenCharacters: [heroFields(randomId1).characterId, heroFields(randomId2).characterId],
     gameSettings: defaultSettings(),
     gameQuestions: DEV_STUB_QUESTIONS,
     oddOneId: DEV_IDS.p2,
@@ -736,9 +706,9 @@ export function seedDeathMatchLocal() {
 }
 
 /** Online deathmatch — simulates each player on their own phone (You = host). */
-export function seedDeathMatchOnline() {
-  const randomId1 = resolveRandomHeroId();
-  const randomId2 = resolveRandomHeroId(randomId1);
+export function seedDeathMatchOnline(heroIds?: [string, string]) {
+  const randomId1 = heroIds?.[0] ?? resolveRandomHeroId();
+  const randomId2 = heroIds?.[1] ?? resolveRandomHeroId(randomId1);
   const store = useGameStore.getState();
   store.reset();
   store.set({
@@ -753,11 +723,11 @@ export function seedDeathMatchOnline() {
     phase: "result",
     round: 3,
     players: [
-      { id: DEV_IDS.local, name: "You",       characterId: randomId1, connected: true, isHost: true },
-      { id: DEV_IDS.p2,    name: "George", characterId: randomId2, connected: true },
-      { id: DEV_IDS.p3,    name: "Maria",   characterId: randomId1, connected: true },
+      { id: DEV_IDS.local, name: "You",       ...heroFields(randomId1), connected: true, isHost: true },
+      { id: DEV_IDS.p2,    name: "George", ...heroFields(randomId2), connected: true },
+      { id: DEV_IDS.p3,    name: "Maria",   ...heroFields(randomId1), connected: true },
     ],
-    takenCharacters: [randomId1, randomId2],
+    takenCharacters: [heroFields(randomId1).characterId, heroFields(randomId2).characterId],
     gameSettings: defaultSettings(),
     gameQuestions: DEV_STUB_QUESTIONS,
     oddOneId: DEV_IDS.p2,
@@ -775,17 +745,20 @@ export function seedDeathMatchOnline() {
 }
 
 /** Winner screen seeded with a single deathmatch winner (You). */
-export function seedDeathMatchWinnerSingle() {
+export function seedDeathMatchWinnerSingle(heroIds?: [string, string]) {
   const vanessaId = resolveVanessaId();
   const store = useGameStore.getState();
   store.reset();
+  const players = threePlayers(vanessaId).map((pl, i) =>
+    heroIds && i < 2 ? { ...pl, ...heroFields(heroIds[i]) } : pl,
+  );
   store.set({
     mode: "LOCAL",
     gameId: `dev_${Date.now()}`,
     phase: "result",
     round: 3,
-    players: threePlayers(vanessaId),
-    takenCharacters: [vanessaId],
+    players,
+    takenCharacters: players.map((pl) => pl.characterId),
     gameSettings: defaultSettings(),
     gameQuestions: DEV_STUB_QUESTIONS,
     oddOneId: DEV_IDS.p2,
@@ -799,17 +772,20 @@ export function seedDeathMatchWinnerSingle() {
 }
 
 /** Winner screen seeded with a deathmatch tie (both alive players win). */
-export function seedDeathMatchWinnerTie() {
+export function seedDeathMatchWinnerTie(heroIds?: [string, string]) {
   const vanessaId = resolveVanessaId();
   const store = useGameStore.getState();
   store.reset();
+  const players = threePlayers(vanessaId).map((pl, i) =>
+    heroIds && i < 2 ? { ...pl, ...heroFields(heroIds[i]) } : pl,
+  );
   store.set({
     mode: "LOCAL",
     gameId: `dev_${Date.now()}`,
     phase: "result",
     round: 3,
-    players: threePlayers(vanessaId),
-    takenCharacters: [vanessaId],
+    players,
+    takenCharacters: players.map((pl) => pl.characterId),
     gameSettings: defaultSettings(),
     gameQuestions: DEV_STUB_QUESTIONS,
     oddOneId: DEV_IDS.p2,
@@ -832,90 +808,53 @@ export function seedCreateGameHeroPickerFlow(playerCount = 5): void {
   store.set({ gameId: `dev_${Date.now()}` });
 }
 
+/** How many hero buttons one lab group shows. */
+const HERO_BUTTON_GROUP_SIZE = 10;
+
 /**
- * Hero button styles — group 1 (10 heroes):
- * Vanessa · Simpalot · Retrograda · Brochain · Dubai Princess ·
- * Uncle Vape · Virala · Plugged In Pete · Remote Susie · Dad GPT
- *
- * "You" (Vanessa) is the voter at index 0, so all 10 hero buttons are visible.
+ * Hero button groups for the lab, built from the heroes as they are now:
+ * every hero followed by its outfits, ten per group (new heroes and skins
+ * show up by themselves).
  */
-export function seedHeroButtonsGroup1() {
-  const store = useGameStore.getState();
-  store.reset();
-
-  const vanessaId = resolveVanessaId();
-
-  const heroCandidates = [
-    { id: "dev-h1-p1",  name: "Silent Vanessa",  characterId: resolveHeroId("silent-vanessa",  "1")  },
-    { id: "dev-h1-p2",  name: "Sir Simpalot",     characterId: resolveHeroId("sir-simpalot",    "2")  },
-    { id: "dev-h1-p3",  name: "Retrograda",       characterId: resolveHeroId("retrograda",      "5")  },
-    { id: "dev-h1-p4",  name: "Brochain",         characterId: resolveHeroId("brochain",        "8")  },
-    { id: "dev-h1-p5",  name: "Dubai Princess",   characterId: resolveHeroId("dubai-princess",  "3")  },
-    { id: "dev-h1-p6",  name: "Uncle Vape",       characterId: resolveHeroId("uncle-vape",      "4")  },
-    { id: "dev-h1-p7",  name: "Virala",           characterId: resolveHeroId("virala",          "17") },
-    { id: "dev-h1-p8",  name: "Plugged In Pete",  characterId: resolveHeroId("plugged-in-pete", "6")  },
-    { id: "dev-h1-p9",  name: "Remote Susie",     characterId: resolveHeroId("remote-susie",    "7")  },
-    { id: "dev-h1-p10", name: "Dad GPT",          characterId: resolveHeroId("dad-gpt",         "12") },
-  ];
-
-  const localPlayer = { id: DEV_IDS.local, name: "You", characterId: vanessaId, connected: true, isHost: true };
-  const players = [localPlayer, ...heroCandidates.map((p) => ({ ...p, connected: true }))];
-
-  const answers: Record<string, string> = {};
-  players.forEach((p) => { answers[p.id] = heroCandidates[0].id; });
-
-  store.set({
-    mode: "LOCAL",
-    gameId: `dev_${Date.now()}`,
-    phase: "discussion",
-    round: 1,
-    players,
-    takenCharacters: players.map((p) => p.characterId),
-    gameSettings: defaultSettings(),
-    gameQuestions: DEV_STUB_QUESTIONS,
-    currentBaseQuestionId: "dev-q1",
-    currentOddQuestionId: "dev-q2",
-    oddOneId: heroCandidates[1].id,
-    questionType: "pick",
-    isBonusRound: false,
-    questionNameTarget: null,
-    impostorNameSubstitute: null,
-    answers,
-    votes: {},
-    usedQuestionIds: ["dev-q1", "dev-q2"],
-  });
-  store.initLives();
+export function heroButtonGroups(): { ids: string[]; names: string[] }[] {
+  const entries = useHeroesStore
+    .getState()
+    .heroes.reduce<{ id: string; name: string }[]>(
+      (all, hero) =>
+        all.concat(
+          { id: hero.id, name: hero.name },
+          (hero.skins ?? []).map((skin) => ({ id: skin.id, name: `${hero.name} · ${skin.name}` })),
+        ),
+      [],
+    );
+  const groups: { ids: string[]; names: string[] }[] = [];
+  for (let i = 0; i < entries.length; i += HERO_BUTTON_GROUP_SIZE) {
+    const chunk = entries.slice(i, i + HERO_BUTTON_GROUP_SIZE);
+    groups.push({ ids: chunk.map((e) => e.id), names: chunk.map((e) => e.name) });
+  }
+  return groups;
 }
 
 /**
- * Hero button styles — group 2 (8 heroes):
- * Screena · Booena · Chef Franco · Mr. Good Time ·
- * Wine Bender · Tedimechov · Hangreta · Dr. Wrong
- *
- * "You" (Vanessa) is the voter at index 0, so all 8 hero buttons are visible.
+ * Hero button styles on the vote screen for the given heroes / outfits.
+ * "You" (Vanessa) votes at index 0, so every hero button is visible.
  */
-export function seedHeroButtonsGroup2() {
+export function seedHeroButtons(heroIds: string[]) {
   const store = useGameStore.getState();
   store.reset();
 
   const vanessaId = resolveVanessaId();
-
-  const heroCandidates = [
-    { id: "dev-h2-p1", name: "Screena",       characterId: resolveHeroId("screena",      "11") },
-    { id: "dev-h2-p2", name: "Booena",        characterId: resolveHeroId("booena",       "9")  },
-    { id: "dev-h2-p3", name: "Chef Franco",   characterId: resolveHeroId("chef-franco",  "22") },
-    { id: "dev-h2-p4", name: "Mr. Good Time", characterId: resolveHeroId("mrgoodtime",   "16") },
-    { id: "dev-h2-p5", name: "Wine Bender",   characterId: resolveHeroId("wine-bender",  "13") },
-    { id: "dev-h2-p6", name: "Tedimechov",    characterId: resolveHeroId("tedimechov",   "18") },
-    { id: "dev-h2-p7", name: "Hangreta",      characterId: resolveHeroId("hangreta",     "15") },
-    { id: "dev-h2-p8", name: "Dr. Wrong",     characterId: resolveHeroId("drwrong",      "10") },
-  ];
+  const heroCandidates = heroIds.map((heroId, i) => ({
+    id: `dev-hb-p${i + 1}`,
+    name: DEV_NAMES[i % DEV_NAMES.length],
+    ...heroFields(heroId),
+  }));
 
   const localPlayer = { id: DEV_IDS.local, name: "You", characterId: vanessaId, connected: true, isHost: true };
   const players = [localPlayer, ...heroCandidates.map((p) => ({ ...p, connected: true }))];
 
   const answers: Record<string, string> = {};
-  players.forEach((p) => { answers[p.id] = heroCandidates[0].id; });
+  players.forEach((p) => { answers[p.id] = heroCandidates[0]?.id ?? DEV_IDS.local; });
 
   store.set({
     mode: "LOCAL",
@@ -928,7 +867,7 @@ export function seedHeroButtonsGroup2() {
     gameQuestions: DEV_STUB_QUESTIONS,
     currentBaseQuestionId: "dev-q1",
     currentOddQuestionId: "dev-q2",
-    oddOneId: heroCandidates[1].id,
+    oddOneId: heroCandidates[1]?.id ?? DEV_IDS.local,
     questionType: "pick",
     isBonusRound: false,
     questionNameTarget: null,
@@ -1002,9 +941,22 @@ export function seedQuestionScreenWithTexts(
   type: QuestionTypeApi,
   texts: { base: string; odd: string },
   asImpostor: boolean,
+  /** The heroes (or skins) who answer, in order; the first one is you. */
+  heroIds?: string[],
 ) {
   if (type === "pick") seedQuestionScreen();
   else seedQuestionScreenOfType(type);
+
+  if (heroIds && heroIds.length >= 2) {
+    const players = playersFromHeroes(heroIds);
+    const store = useGameStore.getState();
+    store.set({
+      players,
+      takenCharacters: players.map((p) => p.characterId),
+      oddOneId: players[1].id,
+    });
+    store.initLives();
+  }
 
   const state = useGameStore.getState();
   const baseId = state.currentBaseQuestionId;

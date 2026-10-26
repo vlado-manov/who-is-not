@@ -139,6 +139,9 @@ function getOverlayColor(
  * Cam Mode: one screen for the whole game so the camera never remounts.
  * LOCAL-only by construction — it sits outside GameStack and has no ONLINE branch.
  */
+/** Game over: how long the winner shows before the all-rounds gallery opens. */
+const CAM_END_GALLERY_DELAY_MS = 2500;
+
 const CamGameScreen = () => {
   const { t } = useTranslation();
   const isFocused = useIsFocused();
@@ -221,6 +224,23 @@ const CamGameScreen = () => {
     await stopRecording();
     setGalleryScope(scope);
   };
+  // Game over: once the winner has been on screen a moment, the gallery opens
+  // by itself with every round's photos and videos (once per game).
+  const endGalleryShownRef = useRef(false);
+  useEffect(() => {
+    if (phase.kind !== "gameOver") {
+      endGalleryShownRef.current = false;
+      return;
+    }
+    if (endGalleryShownRef.current || state.media.length === 0) return;
+    const id = setTimeout(() => {
+      endGalleryShownRef.current = true;
+      void openGallery("all");
+    }, CAM_END_GALLERY_DELAY_MS);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase.kind, state.media.length]);
+
   const galleryItems: CamMedia[] | null =
     galleryScope === null
       ? null
