@@ -41,6 +41,7 @@ interface Props extends Omit<TextInputProps, "onChange"> {
 
 import { useUiStyle } from "../../context/UiStyleContext";
 import { TIKTOK_ACCENT } from "../../constants/tiktokTheme";
+import type { TextInputInstance } from "react-native";
 
 const DEFAULT_BORDER = "#FA8900";
 const DEFAULT_BORDER_FOCUSED = "#FA3A00";
@@ -62,7 +63,7 @@ const CustomInput = forwardRef<CustomInputHandle | TextInput, Props>(
     },
     ref
   ) => {
-    const inputRef = useRef<TextInput>(null);
+    const inputRef = useRef<TextInputInstance>(null);
     const uiStyle = useUiStyle();
     const [focused, setFocused] = useState(false);
 

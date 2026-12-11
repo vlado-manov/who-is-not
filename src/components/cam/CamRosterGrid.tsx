@@ -1,11 +1,13 @@
 import React, { useEffect, useRef } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { TT } from "../../constants/tiktokTheme";
+
+/** Narrower cards (three columns): smaller name and hearts. */
+const CAM_COMPACT_CARD_WIDTH = 130;
 import { Image } from "expo-image";
 
 import CamHearts from "./CamHearts";
 import {
-  CAM_COMPACT_CELL_HEIGHT,
   CAM_FONT,
   CAM_LAYOUT,
   CAM_OUT_DIM,
@@ -16,7 +18,18 @@ import type {
   CamGridCell,
   CamGridLayout,
 } from "../../screens/Cam/camGridLayout";
-import { TIKTOK_ACCENT, tiktokAccentAlpha } from "../../constants/tiktokTheme";
+
+/** A light, pastel tone of a player's colour (mixed with white). */
+export function camLightTone(hex: string, amount = 0.45): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  const mix = (c: number) => Math.round(c + (255 - c) * amount);
+  const r = mix((n >> 16) & 255);
+  const g = mix((n >> 8) & 255);
+  const b = mix(n & 255);
+  return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
+}
 
 type Props = {
   players: CamPlayer[];
@@ -27,99 +40,45 @@ type Props = {
   shakeIds?: string[];
   /** Slot left empty because a photo is still flying into it. */
   hiddenIndex?: number;
-  /** Safe-area top: ribbons of the first row clear the notch. */
-  topInset: number;
+  /** Kept for callers; the cards already start below the notch. */
+  topInset?: number;
   /** Tapping a photo (to enlarge it). */
   onPressCell?: (index: number) => void;
 };
 
-/** Grid of player selfies above the bottom bar, each framed in the player's colour. */
+/**
+ * The players together: rounded photo cards with space around them, each with
+ * a thin glowing frame in the player's colour, the name at the bottom over a
+ * soft shade and the hearts in the top corner.
+ */
 export default function CamRosterGrid({
   players,
   layout,
   lives,
   shakeIds = [],
   hiddenIndex,
-  topInset,
   onPressCell,
 }: Props) {
-  const showVs = players.length >= 2;
-  // Smaller badge once the cells get short, so it covers less of the faces.
-  const vsSize =
-    players.length >= 7 ? VS_SIZE_COMPACT : VS_SIZE;
-
   return (
     <View style={{ width: layout.width, height: layout.height }}>
       {players.map((player, index) => {
         const cell = layout.cells[index];
-        if (!cell || !player.photoUri || index === hiddenIndex) return null;
+        if (!cell || !player.photoUri) return null;
         return (
           <RosterCell
             key={player.id}
             player={player}
             photoUri={player.photoUri}
+            photoHidden={index === hiddenIndex}
             cell={cell}
             lives={lives?.current[player.id]}
             maxLives={lives?.max ?? 0}
             shake={shakeIds.includes(player.id)}
-            topInset={cell.y === 0 ? topInset : 0}
-            compact={cell.height < CAM_COMPACT_CELL_HEIGHT}
+            compact={cell.width < CAM_COMPACT_CARD_WIDTH}
             onPress={onPressCell ? () => onPressCell(index) : undefined}
           />
         );
       })}
-
-      {/* TikTok battle: "VS" in the middle, on the seam between the columns. */}
-      {showVs ? (
-        <View
-          pointerEvents="none"
-          style={[
-            styles.vs,
-            {
-              width: vsSize,
-              height: vsSize,
-              borderRadius: vsSize / 2,
-              left: layout.width / 2 - vsSize / 2,
-              top: layout.height / 2 - vsSize / 2,
-            },
-          ]}
-        >
-          <LinearGradient
-            colors={[TIKTOK_CYAN, TIKTOK_PINK]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.vsFill}
-          >
-            <Text style={styles.vsText}>VS</Text>
-          </LinearGradient>
-        </View>
-      ) : null}
-
-      {/* The battle score bar: each player's share is their lives. */}
-      {lives && players.length >= 2 ? (
-        <View pointerEvents="none" style={styles.scoreBar}>
-          {players.map((player) => {
-            const left = Math.max(0, lives.current[player.id] ?? 0);
-            return (
-              <View
-                key={player.id}
-                style={[
-                  styles.scoreSegment,
-                  {
-                    backgroundColor: player.color,
-                    // Out of the game: a sliver, so the order stays readable.
-                    flex: Math.max(left, SCORE_MIN_SHARE),
-                  },
-                ]}
-              >
-                <Text style={styles.scoreText} numberOfLines={1}>
-                  {left}
-                </Text>
-              </View>
-            );
-          })}
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -127,12 +86,13 @@ export default function CamRosterGrid({
 type CellProps = {
   player: CamPlayer;
   photoUri: string;
+  /** Its selfie is still flying in: the card waits with an empty photo. */
+  photoHidden: boolean;
   cell: CamGridCell;
   lives: number | undefined;
   maxLives: number;
   shake: boolean;
-  topInset: number;
-  /** Short cell (7+ players): smaller pill and hearts. */
+  /** Short cell (7+ players): smaller name and hearts. */
   compact: boolean;
   onPress?: () => void;
 };
@@ -140,16 +100,14 @@ type CellProps = {
 function RosterCell({
   player,
   photoUri,
+  photoHidden,
   cell,
   lives,
   maxLives,
   shake,
-  topInset,
   compact,
   onPress,
 }: CellProps) {
-  const pillTop = compact ? PILL_TOP_COMPACT : PILL_TOP;
-  const pillHeight = compact ? PILL_HEIGHT_COMPACT : PILL_HEIGHT;
   const shakeX = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -171,6 +129,7 @@ function RosterCell({
     return () => anim.stop();
   }, [shake, shakeX]);
 
+  const photo = camCardPhotoRect(cell);
   return (
     <Animated.View
       style={[
@@ -185,57 +144,52 @@ function RosterCell({
       ]}
     >
       <Pressable
-        style={StyleSheet.absoluteFill}
         disabled={!onPress}
         accessibilityRole="imagebutton"
         accessibilityLabel={player.name}
         onPress={onPress}
+        style={[
+          styles.photo,
+          {
+            width: photo.width,
+            height: photo.height,
+            borderColor: camLightTone(player.color),
+          },
+        ]}
       >
-        <Image
-          source={{ uri: photoUri }}
-          style={StyleSheet.absoluteFill}
-          contentFit="cover"
-        />
+        {!photoHidden && (
+          <Image source={{ uri: photoUri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+        )}
+        {lives !== undefined && lives <= 0 && (
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.out]} />
+        )}
+        {lives !== undefined && (
+          <View pointerEvents="none" style={[styles.hearts, compact && styles.heartsCompact]}>
+            <CamHearts
+              count={lives}
+              max={maxLives}
+              size={compact || maxLives > 3 ? CAM_LAYOUT.heartSizeSmall : CAM_LAYOUT.heartSize}
+              losing={false}
+            />
+          </View>
+        )}
       </Pressable>
-      {lives !== undefined && lives <= 0 && (
-        <View
-          pointerEvents="none"
-          style={[StyleSheet.absoluteFill, styles.out]}
-        />
-      )}
-      {/* Team colour along the bottom edge of the tile. */}
-      <View
-        pointerEvents="none"
-        style={[styles.teamStripe, { backgroundColor: player.color }]}
-      />
-      <CamNameRibbon
-        name={player.name}
-        color={player.color}
-        topInset={topInset}
-        compact={compact}
-      />
-      {lives !== undefined && (
-        <View
-          pointerEvents="none"
-          style={[
-            styles.hearts,
-            { top: topInset + pillTop + pillHeight + (compact ? 4 : 6) },
-          ]}
-        >
-          <CamHearts
-            count={lives}
-            max={maxLives}
-            size={
-              compact || maxLives > 3
-                ? CAM_LAYOUT.heartSizeSmall
-                : CAM_LAYOUT.heartSize
-            }
-            losing={false}
-          />
-        </View>
-      )}
+      {/* Name row under the photo, as in the profile's lists. */}
+      <View style={styles.nameRow}>
+        <View style={[styles.labelDot, compact && styles.labelDotCompact, { backgroundColor: player.color }]} />
+        <Text style={[styles.nameText, compact && styles.nameTextCompact]} numberOfLines={1}>
+          {player.name}
+        </Text>
+      </View>
     </Animated.View>
   );
+}
+
+/** Where the photo sits inside a card (the flying selfie lands exactly here). */
+export function camCardPhotoRect(cell: CamGridCell): CamGridCell {
+  const pad = CAM_LAYOUT.cardPadding;
+  const size = cell.width - pad * 2;
+  return { x: cell.x + pad, y: cell.y + pad, width: size, height: size };
 }
 
 type RibbonProps = {
@@ -268,33 +222,53 @@ export function CamNameRibbon({ name, color, topInset = 0, compact = false }: Ri
   );
 }
 
-const TIKTOK_PINK = TIKTOK_ACCENT;
-const TIKTOK_CYAN = "#25F4EE";
-const VS_SIZE = 56;
-const VS_SIZE_COMPACT = 44;
+
 const PILL_TOP = 10;
 const PILL_HEIGHT = 30;
 const PILL_TOP_COMPACT = 6;
 const PILL_HEIGHT_COMPACT = 24;
-const SCORE_MIN_SHARE = 0.25;
 
 const styles = StyleSheet.create({
-  // Tiles meet edge to edge with a thin dark seam, as in a TikTok battle.
+  // A profile-style card: dark glass, small radius, a thin line.
   cell: {
     position: "absolute",
-    overflow: "hidden",
+    borderRadius: TT.cardRadius,
     borderWidth: 1,
-    borderColor: "#000000",
+    borderColor: TT.line,
+    backgroundColor: TT.surface,
+    padding: CAM_LAYOUT.cardPadding,
   },
+  photo: {
+    borderRadius: TT.radius,
+    borderWidth: CAM_LAYOUT.cardBorderWidth,
+    overflow: "hidden",
+    backgroundColor: TT.surface2,
+  },
+  nameRow: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 7,
+    paddingHorizontal: 4,
+  },
+  nameText: {
+    flexShrink: 1,
+    color: TT.text,
+    fontFamily: CAM_FONT.bold,
+    fontSize: 16,
+  },
+  nameTextCompact: { fontSize: 13 },
+  labelDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    borderColor: "#FFFFFF",
+  },
+  labelDotCompact: { width: 8, height: 8, borderRadius: 4 },
   out: {
     backgroundColor: CAM_OUT_DIM,
-  },
-  teamStripe: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 4,
   },
   pill: {
     position: "absolute",
@@ -332,54 +306,12 @@ const styles = StyleSheet.create({
   pillTextCompact: { fontSize: 13 },
   hearts: {
     position: "absolute",
-    left: 8,
-    paddingHorizontal: 8,
+    top: 6,
+    left: 6,
+    paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: 999,
-    backgroundColor: "rgba(0,0,0,0.45)",
+    backgroundColor: "rgba(0,0,0,0.5)",
   },
-  vs: {
-    position: "absolute",
-    width: VS_SIZE,
-    height: VS_SIZE,
-    borderRadius: VS_SIZE / 2,
-    borderWidth: 3,
-    borderColor: "#FFFFFF",
-    overflow: "hidden",
-    boxShadow: `0px 0px 18px ${tiktokAccentAlpha(0.7)}`,
-  },
-  vsFill: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  vsText: {
-    color: "#FFFFFF",
-    fontFamily: CAM_FONT.extraBold,
-    fontSize: 20,
-    fontStyle: "italic",
-  },
-  scoreBar: {
-    position: "absolute",
-    left: 10,
-    right: 10,
-    bottom: 10,
-    height: 22,
-    borderRadius: 11,
-    overflow: "hidden",
-    flexDirection: "row",
-    borderWidth: 1.5,
-    borderColor: "rgba(255,255,255,0.85)",
-  },
-  scoreSegment: {
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  scoreText: {
-    color: "#FFFFFF",
-    fontFamily: CAM_FONT.extraBold,
-    fontSize: 12,
-    textShadowColor: "rgba(0,0,0,0.5)",
-    textShadowRadius: 2,
-  },
+  heartsCompact: { top: 4, left: 4, paddingHorizontal: 5 },
 });

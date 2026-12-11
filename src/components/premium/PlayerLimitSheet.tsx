@@ -8,11 +8,13 @@ import { useTranslation } from "react-i18next";
 import CamButton from "../cam/CamButton";
 import CamSheet from "../cam/CamSheet";
 import CamText from "../cam/CamText";
-import { formatPrice } from "../../game/unlocks";
 import type { LockReason } from "../../game/playerLimits";
-import { tierPlanCents, type TierPlan } from "../../services/iapConstants";
+import { TIER_PLANS, tierPlanCents, type TierPlan } from "../../services/iapConstants";
 import { purchaseItem } from "../../services/purchases";
-import { useAuthStore } from "../../store/useUserStore";
+import { openManageSubscription } from "../../services/subscriptionManagement";
+import { useEntitlements } from "../../store/useEntitlements";
+import { useLocalizedPrice } from "../../hooks/useLocalizedPrice";
+import { alertPurchaseProblem } from "../../hooks/useStorePurchase";
 
 type Props = {
   visible: boolean;
@@ -24,10 +26,11 @@ type Props = {
   onClose: () => void;
 };
 
-const price = (plan: TierPlan) => {
-  const p = tierPlanCents(plan);
-  return formatPrice(p.cents, p.currency);
-};
+/** A plan's store price (fallback: our own price). */
+function usePlanPrice(plan: TierPlan): string {
+  const fallback = tierPlanCents(plan);
+  return useLocalizedPrice(TIER_PLANS[plan].sku, fallback.cents, fallback.currency);
+}
 
 /**
  * Why a player count is locked and what unlocks it: Premium, Expert, or more
@@ -43,17 +46,35 @@ export default function PlayerLimitSheet({
 }: Props) {
   const { t } = useTranslation();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
-  const userId = useAuthStore((s) => s.user.id);
+  const hasStoreSubscription = useEntitlements().server.hasActiveStoreSubscription;
   const [buying, setBuying] = useState(false);
+  const prices: Record<TierPlan, string> = {
+    premium_monthly: usePlanPrice("premium_monthly"),
+    expert_monthly: usePlanPrice("expert_monthly"),
+    expert_lifetime: usePlanPrice("expert_lifetime"),
+  };
 
   if (!reason || count === null) return null;
 
-  const buy = async (plan: TierPlan) => {
+  const purchase = async (plan: TierPlan) => {
     setBuying(true);
-    const outcome = await purchaseItem({ kind: "TIER", plan }, userId);
+    const outcome = await purchaseItem({ kind: "TIER", plan });
     setBuying(false);
     if (outcome.success) onClose();
-    else Alert.alert(t("required_alert_title"), outcome.error ?? t("lock_purchase_failed"));
+    else alertPurchaseProblem(outcome, t);
+  };
+
+  // Lifetime over a billed monthly plan: the store keeps billing it until cancelled there.
+  const buy = (plan: TierPlan) => {
+    if (!TIER_PLANS[plan].lifetime || !hasStoreSubscription) {
+      void purchase(plan);
+      return;
+    }
+    Alert.alert(t("store_lifetime_sub_sheet_title"), t("store_lifetime_sub_sheet_body"), [
+      { text: t("sub_manage_cta"), onPress: () => void openManageSubscription() },
+      { text: t("store_lifetime_buy_anyway"), onPress: () => void purchase(plan) },
+      { text: t("cancel"), style: "cancel" },
+    ]);
   };
 
   const browseHeroes = () => {
@@ -80,22 +101,22 @@ export default function PlayerLimitSheet({
   const premiumCta = (
     <CamButton
       key="premium"
-      title={t("limit_cta_premium", { price: price("premium_monthly") })}
-      onPress={() => void buy("premium_monthly")}
+      title={t("limit_cta_premium", { price: prices.premium_monthly })}
+      onPress={() => buy("premium_monthly")}
     />
   );
   const expertCtas = [
     <CamButton
       key="expert_lifetime"
       variant="secondary"
-      title={t("limit_cta_expert_lifetime", { price: price("expert_lifetime") })}
-      onPress={() => void buy("expert_lifetime")}
+      title={t("limit_cta_expert_lifetime", { price: prices.expert_lifetime })}
+      onPress={() => buy("expert_lifetime")}
     />,
     <CamButton
       key="expert_monthly"
       variant="secondary"
-      title={t("limit_cta_expert_monthly", { price: price("expert_monthly") })}
-      onPress={() => void buy("expert_monthly")}
+      title={t("limit_cta_expert_monthly", { price: prices.expert_monthly })}
+      onPress={() => buy("expert_monthly")}
     />,
   ];
   const heroesCta = (

@@ -24,6 +24,14 @@ export type LoginUserResponse = MembershipFields & {
   lastLoggedIn: string;
   unlockedCharacterIds: string[];
   purchasedProductIds: string[];
+  /** Sent to the stores (appAccountToken / obfuscatedAccountId); only create / login return it. */
+  storeAccountToken?: string;
+};
+
+/** POST /users answer: the new user, with their store account token. */
+export type CreatedUserResponse = MembershipFields & {
+  id: string;
+  storeAccountToken: string;
 };
 
 /** The user's current membership (for refreshing after a purchase or on focus). */
@@ -35,6 +43,15 @@ export async function loginWithEmailPassword(email: string, password: string) {
   return apiPost<LoginUserResponse>(
     "/users/login",
     { email, password },
+    { skipAuth: true },
+  );
+}
+
+/** Puts a device guest on the backend (needed before its first store purchase). */
+export async function createGuestUser(input: { id: string; name: string; lang?: string }) {
+  return apiPost<CreatedUserResponse>(
+    "/users",
+    { ...input, isGuest: true },
     { skipAuth: true },
   );
 }

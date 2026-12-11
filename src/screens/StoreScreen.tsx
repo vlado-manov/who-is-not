@@ -2,18 +2,20 @@ import React, { useMemo, useRef, useEffect } from "react";
 import {
   View,
   Image,
-  Alert,
   ScrollView,
   StyleSheet,
   Animated,
   Easing,
   Pressable,
+  Text,
   useWindowDimensions,
 } from "react-native";
+import { TIKTOK_ACCENT } from "../constants/tiktokTheme";
 import { LinearGradient } from "expo-linear-gradient";
 import FullBleedStack from "../components/FullBleedStack";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
+import AppImage from "../components/AppImage";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import { navigateBackSafe } from "../navigation/navigateBackSafe";
 import { StackNavigationProp } from "@react-navigation/stack";
@@ -27,45 +29,45 @@ import SuccessComponent from "../components/store/SuccessComponent";
 import BundleSuccessComponent from "../components/store/BundleSuccessComponent";
 import DonationThanksComponent from "../components/store/DonationThanksComponent";
 import PremiumSuccessComponent from "../components/store/PremiumSuccessComponent";
-import { getPackPrice } from "../utils/bundlePricing";
+import MembershipOwnedCard from "../components/store/MembershipOwnedCard";
+import DonatePicker from "../components/store/DonatePicker";
 import PurchaseProcessingOverlay from "../components/store/PurchaseProcessingOverlay";
 import BundleComponent from "../components/store/BundleComponent";
 import { OnboardingStackParamList } from "../navigation/types";
 import { ICharacter } from "../types/character";
-import { BUNDLES } from "../data/bundles";
+import { getBundles } from "../data/bundles";
 import { Ionicons } from "@expo/vector-icons";
 import CamNavBar from "../components/cam/CamNavBar";
 import { UiStyleProvider } from "../context/UiStyleContext";
 import { useUserSettingsSheet } from "../context/UserSettingsModalContext";
 import { useResponsive } from "../utils/responsive";
-import AnimatedLogoHero from "../components/AnimatedLogoHero";
 import { useHeroesStore } from "../store/useHeroesStore";
 import { useDemoUnlocks } from "../store/useDemoUnlocks";
 import { isUnlockedFor, unlockOf } from "../game/unlocks";
-import { DEMO_PURCHASES, purchaseItem } from "../services/purchases";
+import { DEMO_PURCHASES, purchaseItem, type PurchaseOutcome } from "../services/purchases";
 import SkinCard from "../components/store/SkinCard";
 import { fetchCatalogCharacterProducts } from "../api/catalog";
 import { queryKeys } from "../api/queryKeys";
 import { useAuthStore } from "../store/useUserStore";
 import { IBundle } from "../types/bundle";
 import { trackItemPurchased } from "../api/analytics";
-import { useStorePurchase } from "../hooks/useStorePurchase";
-import { TIER_PLANS, tierPlanCents, type TierPlan } from "../services/iapConstants";
+import { alertPurchaseProblem, useStorePurchase } from "../hooks/useStorePurchase";
+import { useLocalizedPrice } from "../hooks/useLocalizedPrice";
+import LifetimeSubscriptionSheet from "../components/store/LifetimeSubscriptionSheet";
+import {
+  HERO_FALLBACK_CENTS,
+  IAP_FALLBACK_PRICES,
+  TIER_PLANS,
+  tierPlanCents,
+  type TierPlan,
+} from "../services/iapConstants";
 import { useEntitlements } from "../store/useEntitlements";
 import ExpertComponent from "../components/store/ExpertComponent";
 import ManageSubscriptionCard from "../components/premium/ManageSubscriptionCard";
-import { openManageSubscription } from "../services/subscriptionManagement";
-import { formatPrice, STORE_CURRENCY } from "../game/unlocks";
+import { STORE_CURRENCY } from "../game/unlocks";
 
 type Nav = StackNavigationProp<OnboardingStackParamList, "Store">;
 
-/**
- * There is no donation product yet: dev builds play the processing state and
- * the thank-you so the flow can be reviewed; release builds do nothing.
- * Every other buy goes through purchaseItem (demo or real store).
- */
-const DONATE_PREVIEW = __DEV__;
-const PREVIEW_PROCESSING_MS = 1400;
 
 export type StoreHeroItem = ICharacter & {
   productId?: string;
@@ -73,13 +75,14 @@ export type StoreHeroItem = ICharacter & {
 };
 
 // ── Section header ──────────────────────────────────────────────────────────
+/** A store "aisle": small orange number, big condensed title, one plain line under it. */
 function SectionHeader({
-  emoji,
+  index,
   title,
   subtitle,
   delay = 0,
 }: {
-  emoji: string;
+  index: number;
   title: string;
   subtitle?: string;
   delay?: number;
@@ -110,86 +113,84 @@ function SectionHeader({
         { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
       ]}
     >
-      <LinearGradient
-        colors={["rgba(147,51,234,0.22)", "rgba(109,40,217,0.1)"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0 }}
-        style={sectionHeaderStyles.inner}
-      >
-        <View style={sectionHeaderStyles.leftBorder} />
-        <CustomText style={sectionHeaderStyles.emoji}>{emoji}</CustomText>
-        <View style={sectionHeaderStyles.textWrap}>
-          <CustomText style={sectionHeaderStyles.title}>{title}</CustomText>
-          {subtitle && (
-            <CustomText style={sectionHeaderStyles.subtitle}>
-              {subtitle}
-            </CustomText>
-          )}
-        </View>
-      </LinearGradient>
+      <View style={sectionHeaderStyles.numberRow}>
+        <Text style={sectionHeaderStyles.number} maxFontSizeMultiplier={1}>
+          {String(index).padStart(2, "0")}
+        </Text>
+        <View style={sectionHeaderStyles.rule} />
+      </View>
+      <Text style={sectionHeaderStyles.title} maxFontSizeMultiplier={1.1}>
+        {title}
+      </Text>
+      {subtitle ? (
+        <CustomText style={sectionHeaderStyles.subtitle}>{subtitle}</CustomText>
+      ) : null}
     </Animated.View>
   );
 }
 
 const sectionHeaderStyles = StyleSheet.create({
-  wrap: { marginHorizontal: 16, marginTop: 28, marginBottom: 16 },
-  inner: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderRadius: 14,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    gap: 10,
-    borderWidth: 1,
-    borderColor: "rgba(147,51,234,0.25)",
+  wrap: { marginHorizontal: 20, marginTop: 36, marginBottom: 16 },
+  numberRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  number: {
+    color: TIKTOK_ACCENT,
+    fontFamily: "Tektur-Bold",
+    fontSize: 13,
+    letterSpacing: 1,
   },
-  leftBorder: {
-    width: 3,
-    height: "100%",
-    borderRadius: 2,
-    backgroundColor: "#9333ea",
-    position: "absolute",
-    left: 0,
-    top: 0,
-    bottom: 0,
+  rule: { flex: 1, height: 1, backgroundColor: "rgba(255,255,255,0.14)" },
+  title: {
+    color: "#FFFFFF",
+    fontFamily: "SofiaSansExtraCondensed-Black",
+    fontSize: 40,
+    lineHeight: 42,
+    textTransform: "uppercase",
+    marginTop: 4,
   },
-  emoji: { fontSize: 22 },
-  textWrap: { flex: 1 },
-  title: { color: "#fff", fontSize: 17, fontWeight: "900" },
-  subtitle: { color: "rgba(255,255,255,0.55)", fontSize: 12, marginTop: 1 },
+  subtitle: { color: "rgba(255,255,255,0.6)", fontSize: 14, marginTop: 2 },
 });
 
-// ── Store header (logo + character) ──────────────────────────────────────────
-const LOGO_SRC = {
-  uri: "https://pub-ec31b9c7bbbc404ebb58e9011a72c729.r2.dev/images/gallery/b1ea7ed2-9f89-40b4-b206-33e0ab2eb722-whoisnotlogo.webp",
-};
+// ── Store header (the character picture) ─────────────────────────────────────
 const CHAR_SRC = {
   uri: "https://pub-ec31b9c7bbbc404ebb58e9011a72c729.r2.dev/images/gallery/7ef4f29a-2bd9-4bf5-a5c3-d5f69fc4d254-shutupandtakemymoney.webp",
 };
 
+/**
+ * The "shut up and take my money" picture at the top of the store. It sits
+ * where it did when the logo was drawn over it; the Premium ticket now takes
+ * the logo's place (see `useHeaderOverlap`).
+ */
 function StoreHeader() {
-  const { logo, htpOverlay } = useResponsive();
-  const { t } = useTranslation();
+  const { htpOverlay } = useResponsive();
+  const drop = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.spring(drop, { toValue: 1, speed: 12, bounciness: 9, useNativeDriver: true }).start();
+  }, [drop]);
   return (
-    <View style={{ alignItems: "center" }}>
-      <AnimatedLogoHero
-        logoSource={LOGO_SRC}
-        overlaySource={CHAR_SRC}
-        logoWidth={logo.width}
-        logoHeight={logo.height}
-        overlayLayout={htpOverlay}
-        marginTop={72}
-      />
-      <CustomText
-        variant="h3"
-        className="-rotate-3 text-center"
-        style={{ paddingHorizontal: 32 }}
-        shadow
+    <View style={{ alignItems: "center", paddingTop: Math.max(16, 72 + htpOverlay.top) }}>
+      <Animated.View
+        style={{
+          opacity: drop,
+          transform: [
+            { translateY: drop.interpolate({ inputRange: [0, 1], outputRange: [-60, 0] }) },
+            { scale: drop.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) },
+          ],
+        }}
       >
-        {t("store_shop_label")}
-      </CustomText>
+        <AppImage
+          source={CHAR_SRC}
+          style={{ width: htpOverlay.width, height: htpOverlay.height }}
+          contentFit="contain"
+        />
+      </Animated.View>
     </View>
   );
+}
+
+/** How far the card under the picture comes up over it: where the logo's top used to be. */
+function useHeaderOverlap() {
+  const { htpOverlay } = useResponsive();
+  return htpOverlay.height + htpOverlay.top;
 }
 
 // ── Animated gradient background with floating bubbles ───────────────────────
@@ -717,6 +718,7 @@ const StoreScreen = () => {
   const { openUserSettings } = useUserSettingsSheet();
   const { t } = useTranslation();
   const { isTablet } = useResponsive();
+  const headerOverlap = useHeaderOverlap();
   const userId = useAuthStore((s) => s.user.id);
   const refreshEntitlements = useAuthStore((s) => s.refreshEntitlements);
   const ent = useEntitlements();
@@ -730,13 +732,17 @@ const StoreScreen = () => {
   }, [refreshEntitlements]);
   const [successHero, setSuccessHero] = React.useState<ICharacter | null>(null);
   const [donationThanks, setDonationThanks] = React.useState(false);
+  const [donatePickerOpen, setDonatePickerOpen] = React.useState(false);
   /** Between tapping Unlock and the confirmation, while previewing the flow. */
   const [previewProcessing, setPreviewProcessing] = React.useState(false);
   const [successBundle, setSuccessBundle] = React.useState<{
     bundle: IBundle;
     heroes: ICharacter[];
   } | null>(null);
-  const [successPremium, setSuccessPremium] = React.useState(false);
+  /** Lifetime tapped while a monthly plan is still billed: warn first. */
+  const [lifetimeWarningOpen, setLifetimeWarningOpen] = React.useState(false);
+  /** Which membership was just bought (its own success screen). */
+  const [successTier, setSuccessTier] = React.useState<"PREMIUM" | "EXPERT" | null>(null);
   const scrollY = useRef(new Animated.Value(0)).current;
 
   const heroes = useHeroesStore((s) => s.heroes);
@@ -754,7 +760,8 @@ const StoreScreen = () => {
     [userUnlockedIds, demoUnlockedIds],
   );
 
-  const paidHeroes = useMemo((): StoreHeroItem[] => {
+  /** Every paid hero in the game with its store price, owned or not. */
+  const allPaidHeroes = useMemo((): StoreHeroItem[] => {
     const byCharId = new Map(
       catalogProducts
         .filter((p) => p.itemRefId)
@@ -768,10 +775,8 @@ const StoreScreen = () => {
           },
         ]),
     );
-    // Maniac Package owns every hero: nothing to sell.
-    if (isExpert) return [];
     return heroes
-      .filter((h) => !h.free && !isUnlockedFor(h, ownedIds))
+      .filter((h) => !h.free)
       .map((h) => {
         const cat = byCharId.get(h.id);
         return {
@@ -783,7 +788,18 @@ const StoreScreen = () => {
           }),
         };
       });
-  }, [heroes, catalogProducts, ownedIds, isExpert]);
+  }, [heroes, catalogProducts]);
+
+  /** The paid heroes still to buy (Maniac Package owns every hero: none). */
+  const paidHeroes = useMemo(
+    () => (isExpert ? [] : allPaidHeroes.filter((h) => !isUnlockedFor(h, ownedIds))),
+    [allPaidHeroes, ownedIds, isExpert],
+  );
+  /** "Heroes from …": one hero's store price (they all cost the same). */
+  const heroPrice = useLocalizedPrice(
+    paidHeroes[0] ? unlockOf(paidHeroes[0]).storeProductId : null,
+    HERO_FALLBACK_CENTS,
+  );
 
   // ── Bundles: which are offered, at what price, and what each unlocks ───────
   /**
@@ -809,21 +825,18 @@ const StoreScreen = () => {
   const handleSkinBuy = async (skin: ICharacter, hero: ICharacter) => {
     const info = unlockOf(skin);
     setPreviewProcessing(true);
-    const outcome = await purchaseItem(
-      {
-        kind: "SKIN",
-        characterIds: [skin.id],
-        productId: info.productId,
-        storeProductId: info.storeProductId,
-      },
-      userId,
-    );
+    const outcome = await purchaseItem({
+      kind: "SKIN",
+      characterIds: [skin.id],
+      productId: info.productId,
+      storeProductId: info.storeProductId,
+    });
     setPreviewProcessing(false);
     if (outcome.success) {
       // The same celebration as a hero, showing the hero in the new outfit.
       setSuccessHero({ ...skin, name: `${hero.name} · ${skin.name}` });
     } else {
-      Alert.alert(t("required_alert_title"), outcome.error ?? t("lock_purchase_failed"));
+      alertPurchaseProblem(outcome, t);
     }
   };
 
@@ -832,20 +845,23 @@ const StoreScreen = () => {
       h.discountPrice > 0 ? h.discountPrice : h.price;
     const offers: { bundle: IBundle; heroes: StoreHeroItem[] }[] = [];
 
-    for (const bundle of BUNDLES) {
+    for (const bundle of getBundles(t)) {
       if (bundle.includesAllPaidHeroes) {
-        // A pack of the heroes still locked; pointless with fewer than two.
-        if (paidHeroes.length < 2) continue;
-        const pack = getPackPrice(paidHeroes.map(priceOf));
-        if (!pack) continue;
+        // One fixed price, however many heroes are already owned: it also
+        // unlocks every hero added later. Offered while one is still locked.
+        if (paidHeroes.length === 0) continue;
+        const packPrice = bundle.discountPrice;
+        // Its worth: every paid hero in the game bought one by one.
+        const fullPrice = Math.round(allPaidHeroes.reduce((sum, h) => sum + priceOf(h), 0) * 100) / 100;
+        const savingPercent = fullPrice > packPrice ? Math.round((1 - packPrice / fullPrice) * 100) : 0;
         offers.push({
           heroes: paidHeroes,
           bundle: {
             ...bundle,
-            price: pack.fullPrice,
-            discountPrice: pack.packPrice,
-            discountPercentage: pack.savingPercent,
-            priceNote: t("store_save_percent", { percent: pack.savingPercent }),
+            price: fullPrice > packPrice ? fullPrice : packPrice,
+            discountPrice: packPrice,
+            discountPercentage: savingPercent,
+            priceNote: savingPercent > 0 ? t("store_save_percent", { percent: savingPercent }) : undefined,
           },
         });
         continue;
@@ -863,40 +879,41 @@ const StoreScreen = () => {
       offers.push({ bundle, heroes: [] });
     }
     return offers;
-  }, [paidHeroes, t]);
+  }, [paidHeroes, allPaidHeroes, t]);
 
   // ── Purchase handlers ──────────────────────────────────────────────────────
-  const failed = (error?: string) =>
-    Alert.alert(t("required_alert_title"), error ?? t("lock_purchase_failed"));
+  const failed = (outcome: PurchaseOutcome) => alertPurchaseProblem(outcome, t);
 
-  const handleTierBuy = async (plan: TierPlan) => {
-    // A lifetime bought over a monthly subscription: the store keeps billing
-    // the subscription until it is cancelled there.
-    const hadSubscription = ent.server.hasActiveStoreSubscription;
+  const buyTier = async (plan: TierPlan) => {
     setPreviewProcessing(true);
-    const outcome = await purchaseItem({ kind: "TIER", plan }, userId);
+    const outcome = await purchaseItem({ kind: "TIER", plan });
     setPreviewProcessing(false);
     if (!outcome.success) {
-      failed(outcome.error);
+      failed(outcome);
       return;
     }
-    setSuccessPremium(true);
+    setSuccessTier(TIER_PLANS[plan].tier);
     const price = tierPlanCents(plan);
     if (!DEMO_PURCHASES) void trackItemPurchased({
       playerId: userId,
       userId,
       itemType: "subscription",
       itemId: TIER_PLANS[plan].sku,
-      price: price.cents / 100,
+      // Analytics money is in cents, like every price in the database.
+      price: price.cents,
       currency: price.currency,
       quantity: 1,
     }).catch(() => {});
-    if (TIER_PLANS[plan].lifetime && hadSubscription) {
-      Alert.alert(t("store_expert_title"), t("store_lifetime_with_sub_note"), [
-        { text: t("sub_manage_cta"), onPress: () => void openManageSubscription() },
-        { text: t("ok"), style: "cancel" },
-      ]);
+  };
+
+  // A lifetime bought over a monthly subscription: the store keeps billing
+  // the subscription until it is cancelled there, so say so before buying.
+  const handleTierBuy = (plan: TierPlan) => {
+    if (TIER_PLANS[plan].lifetime && ent.server.hasActiveStoreSubscription) {
+      setLifetimeWarningOpen(true);
+      return;
     }
+    void buyTier(plan);
   };
 
   const handlePremiumBuy = () => handleTierBuy("premium_monthly");
@@ -911,11 +928,10 @@ const StoreScreen = () => {
         productId: info.productId ?? hero.productId ?? null,
         storeProductId: info.storeProductId,
       },
-      userId,
     );
     setPreviewProcessing(false);
     if (!outcome.success) {
-      failed(outcome.error);
+      failed(outcome);
       return;
     }
     setSuccessHero(hero);
@@ -924,7 +940,7 @@ const StoreScreen = () => {
       userId,
       itemType: "character",
       itemId: hero.productId ?? hero.id,
-      price: hero.discountPrice > 0 ? hero.discountPrice : hero.price,
+      price: Math.round((hero.discountPrice > 0 ? hero.discountPrice : hero.price) * 100),
       currency: hero.currency ?? STORE_CURRENCY,
       quantity: 1,
     }).catch(() => {});
@@ -941,14 +957,13 @@ const StoreScreen = () => {
       {
         kind: "BUNDLE",
         characterIds: unlocked.heroes.map((h) => h.id),
-        productId: bundle.productId ?? null,
-        storeProductId: null,
+        productId: bundle.productId,
+        storeProductId: bundle.storeProductId,
       },
-      userId,
     );
     setPreviewProcessing(false);
     if (!outcome.success) {
-      failed(outcome.error);
+      failed(outcome);
       return;
     }
     setSuccessBundle(unlocked);
@@ -957,7 +972,7 @@ const StoreScreen = () => {
       userId,
       itemType: "bundle",
       itemId: bundle.productId ?? bundle.id,
-      price: bundle.discountPrice > 0 ? bundle.discountPrice : bundle.price,
+      price: Math.round((bundle.discountPrice > 0 ? bundle.discountPrice : bundle.price) * 100),
       currency: bundle.currency,
       quantity: 1,
     }).catch(() => {});
@@ -975,17 +990,29 @@ const StoreScreen = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [donateOnOpen]);
 
-  // There is no donation product yet, so only the preview flow exists: in dev
-  // builds the button plays "processing" and the thank-you; in release builds it
-  // does nothing until a product is wired here.
-  const handleDonate = async () => {
-    if (!DONATE_PREVIEW) return;
+  // "Support the game" first asks how much (fixed tips: €1-10, or €50-250).
+  const handleDonate = () => setDonatePickerOpen(true);
+
+  const handleTip = async (sku: string) => {
+    setDonatePickerOpen(false);
     setPreviewProcessing(true);
-    await new Promise<void>((resolve) =>
-      setTimeout(resolve, PREVIEW_PROCESSING_MS),
-    );
+    const outcome = await purchaseItem({ kind: "TIP", sku });
     setPreviewProcessing(false);
+    if (!outcome.success) {
+      failed(outcome);
+      return;
+    }
     setDonationThanks(true);
+    const price = IAP_FALLBACK_PRICES[sku];
+    if (!DEMO_PURCHASES && price) void trackItemPurchased({
+      playerId: userId,
+      userId,
+      itemType: "tip",
+      itemId: sku,
+      price: price.cents,
+      currency: price.currency,
+      quantity: 1,
+    }).catch(() => {});
   };
 
   const handleRestore = () => restore();
@@ -1032,42 +1059,27 @@ const StoreScreen = () => {
             {/* ── Membership ────────────────────────────────────────────── */}
             {!isPremium && (
               <>
-                <SectionHeader
-                  emoji="⚡"
-                  title={t("store_go_premium")}
-                  subtitle={t("store_go_premium_subtitle")}
-                  delay={100}
-                />
                 <PremiumComponent
                   onSelect={() => void handlePremiumBuy()}
                   loading={isLoading}
+                  style={{ marginTop: -headerOverlap * 0.35 }}
                 />
               </>
             )}
 
             {isPremium && (
-              <View style={styles.premiumOwned}>
-                <CustomText style={styles.premiumOwnedText}>
-                  {isExpert
-                    ? ent.lifetime
-                      ? t("store_expert_owned_lifetime")
-                      : t("store_expert_owned")
-                    : t("store_premium_owned")}
-                </CustomText>
-              </View>
+              <MembershipOwnedCard
+                tier={isExpert ? "EXPERT" : "PREMIUM"}
+                lifetime={ent.lifetime}
+                style={{ marginTop: -headerOverlap * 0.6 }}
+              />
             )}
 
             {/* Expert: offered to everyone below it (Premium members too). */}
             {!isExpert && (
               <>
-                <SectionHeader
-                  emoji="💎"
-                  title={t("store_expert_title")}
-                  subtitle={t("store_expert_subtitle")}
-                  delay={140}
-                />
                 <ExpertComponent
-                  onSelect={(plan) => void handleTierBuy(plan)}
+                  onSelect={handleTierBuy}
                   loading={isLoading}
                 />
               </>
@@ -1079,11 +1091,11 @@ const StoreScreen = () => {
             {paidHeroes.length > 0 && (
               <>
                 <SectionHeader
-                  emoji="⚔️"
+                  index={1}
                   title={t("store_heroes_section")}
                   subtitle={t("store_heroes_subtitle", {
                     count: paidHeroes.length,
-                    price: formatPrice(199),
+                    price: heroPrice,
                   })}
                   delay={180}
                 />
@@ -1100,7 +1112,7 @@ const StoreScreen = () => {
             {/* ── Bundles ───────────────────────────────────────────────── */}
             {storeBundles.length > 0 && (
               <SectionHeader
-                emoji="🎁"
+                index={paidHeroes.length > 0 ? 2 : 1}
                 title={t("store_bundles_section")}
                 subtitle={t("store_bundles_subtitle")}
                 delay={260}
@@ -1120,7 +1132,7 @@ const StoreScreen = () => {
             {skinsForSale.length > 0 && (
               <>
                 <SectionHeader
-                  emoji="👕"
+                  index={1 + (paidHeroes.length > 0 ? 1 : 0) + (storeBundles.length > 0 ? 1 : 0)}
                   title={t("store_skins_section")}
                   subtitle={t("store_skins_subtitle")}
                   delay={340}
@@ -1128,7 +1140,7 @@ const StoreScreen = () => {
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ gap: 12, paddingVertical: 4 }}
+                  contentContainerStyle={{ gap: 12, paddingVertical: 4, paddingHorizontal: 20 }}
                 >
                   {skinsForSale.map(({ skin, hero }) => (
                     <SkinCard
@@ -1171,12 +1183,28 @@ const StoreScreen = () => {
           />
         )}
 
+        <DonatePicker
+          visible={donatePickerOpen}
+          loading={isLoading}
+          onClose={() => setDonatePickerOpen(false)}
+          onConfirm={(sku) => void handleTip(sku)}
+        />
+
         {donationThanks && (
           <DonationThanksComponent onContinue={() => setDonationThanks(false)} />
         )}
 
-        {successPremium && (
-          <PremiumSuccessComponent onContinue={() => setSuccessPremium(false)} />
+        <LifetimeSubscriptionSheet
+          visible={lifetimeWarningOpen}
+          onClose={() => setLifetimeWarningOpen(false)}
+          onBuyAnyway={() => {
+            setLifetimeWarningOpen(false);
+            void buyTier("expert_lifetime");
+          }}
+        />
+
+        {successTier && (
+          <PremiumSuccessComponent tier={successTier} onContinue={() => setSuccessTier(null)} />
         )}
       </SafeAreaView>
       </UiStyleProvider>
@@ -1193,22 +1221,6 @@ const styles = StyleSheet.create({
   },
 
   manageCard: { marginHorizontal: 16, marginTop: 12, width: "auto" },
-  // ── Premium owned badge
-  premiumOwned: {
-    marginHorizontal: 16,
-    marginTop: 12,
-    backgroundColor: "rgba(255,212,59,0.12)",
-    borderRadius: 14,
-    paddingVertical: 14,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "rgba(255,212,59,0.3)",
-  },
-  premiumOwnedText: {
-    color: "#FFD43B",
-    fontSize: 17,
-    fontWeight: "800",
-  },
 
   // ── Restore row
   restoreRow: {

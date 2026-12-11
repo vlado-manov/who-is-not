@@ -32,6 +32,10 @@ import { sendMultiplayerRelay } from "../../api/multiplayerRelay";
 import { mpPhaseVotes, VOTE_CAST_MESSAGE_TYPE } from "../../constants/onlineLobby";
 import OnlineWaitPlayersOverlay from "../../components/online/OnlineWaitPlayersOverlay";
 import { reportMultiplayerDiagnostic } from "../../utils/multiplayerDiagnostics";
+import type { ViewInstance } from "react-native";
+import GameCoach from "../../components/game/GameCoach";
+import { BlurTargetView } from "expo-blur";
+import { useFirstGameGuide } from "../../game/useFirstGameGuide";
 
 type R = RouteProp<GameStackParamList, "Vote">;
 type Nav = StackNavigationProp<GameStackParamList, "Vote">;
@@ -134,6 +138,21 @@ const VoteScreen = () => {
     votesPhase,
   ]);
 
+  // First-game guide: party — every voter once; online — on each player's own phone.
+  const guideGridRef = useRef<ViewInstance>(null);
+  /** What the guide blurs on Android (iOS blurs what is behind it anyway). */
+  const guideBlurRef = useRef<ViewInstance>(null);
+  const [guideReady, setGuideReady] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setGuideReady(true), 500);
+    return () => clearTimeout(id);
+  }, []);
+  const guide = useFirstGameGuide(
+    "vote",
+    guideReady,
+    mode === "ONLINE" ? undefined : players[voterIndex]?.id,
+  );
+
   const playerRows = useMemo<Player[][]>(() => {
     const rows: Player[][] = [];
     for (let i = 0; i < otherPlayers.length; i += numCols) {
@@ -196,6 +215,8 @@ const VoteScreen = () => {
   };
 
   return (
+    <View style={{ flex: 1 }}>
+    <BlurTargetView ref={guideBlurRef} style={{ flex: 1 }}>
     <SafeAreaView className="flex-1" edges={["right", "left"]}>
       <ImageBackgroundWithLoadGate
         source={isTablet ? backgrounds.bg023t : backgrounds.bg023}
@@ -266,7 +287,7 @@ const VoteScreen = () => {
             </View>
 
             {/* PLAYERS GRID */}
-            <View className="px-6 mt-20">
+            <View ref={guideGridRef} className="px-6 mt-20">
               {playerRows.map((row, rowIndex) => (
                 <View key={`row-${rowIndex}`} style={styles.row}>
                   {row.map((player) => {
@@ -364,6 +385,20 @@ const VoteScreen = () => {
         variant="popup"
       />
     </SafeAreaView>
+    </BlurTargetView>
+      {guide.visible && (
+        <GameCoach
+          blurTarget={guideBlurRef}
+          steps={[
+            { target: guideGridRef, title: t("guide_vote_title"), body: t("guide_vote_body") },
+            // How the votes decide who loses a life (applyRoundLives).
+            { title: t("guide_vote_rule_title"), body: t("guide_vote_rule_body") },
+          ]}
+          onDone={guide.done}
+          onSkip={guide.skip}
+        />
+      )}
+    </View>
   );
 };
 

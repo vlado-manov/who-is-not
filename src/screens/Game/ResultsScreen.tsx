@@ -18,7 +18,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import AppImage from "../../components/AppImage";
-import { BlurView } from "expo-blur";
+import { BlurTargetView, BlurView } from "expo-blur";
 import FullBleedStack from "../../components/FullBleedStack";
 import ResultsAmbience from "../../components/game/ResultsAmbience";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -34,7 +34,12 @@ import CustomButton from "../../components/common/CustomButton";
 import CardAmbienceCanvas from "../../components/game/CardAmbienceCanvas";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useGameStore, Player } from "../../store/useGameStore";
+import {
+  getAnalyticsGameId,
+  useGameStore,
+  Player,
+} from "../../store/useGameStore";
+import { recordDiscussionEnded } from "../../analytics/runMetrics";
 import { IQuestion } from "../../types/question";
 import { GameStackParamList } from "../../navigation/types";
 import { queryKeys } from "../../api/queryKeys";
@@ -62,6 +67,10 @@ import FloatingChatDock, {
 } from "../../components/discussion/FloatingChatDock";
 import { getOnlinePlayerIndex } from "../../utils/onlinePlayerIndex";
 import { PARTY_ABSOLUTE_MAX } from "../../game/playerLimits";
+import type { ScrollViewInstance, ViewInstance } from "react-native";
+import GameCoach from "../../components/game/GameCoach";
+import { Ionicons } from "@expo/vector-icons";
+import { useFirstGameGuide } from "../../game/useFirstGameGuide";
 
 type Nav = StackNavigationProp<GameStackParamList, "Results">;
 
@@ -244,6 +253,16 @@ const ResultsScreen = () => {
   modeRef.current = mode;
   /** Party mode: the "Start" button under the timer intro is waiting for a tap. */
   const [timerStartVisible, setTimerStartVisible] = useState(false);
+  // First-game guide: shown once the clock has started. Party: the clock is
+  // paused while it is open. Online: the room's clock keeps running (it is
+  // the host's, the same on every phone).
+  const guidePlateRef = useRef<ViewInstance>(null);
+  const guideAnswersRef = useRef<ViewInstance>(null);
+  /** What the guides blur on Android (iOS blurs what is behind them anyway). */
+  const guideBlurRef = useRef<ViewInstance>(null);
+  // Bonus round: players only find out here. Once the clock has started, a
+  // short guide lights the hidden question and the answers (same pause rules).
+  const [bonusCoachDone, setBonusCoachDone] = useState(false);
   const beginCountdownRef = useRef<(() => void) | null>(null);
   const confirmTimerStart = () => {
     const begin = beginCountdownRef.current;
@@ -268,10 +287,12 @@ const ResultsScreen = () => {
 
   /* ── Phase & sequence control ───────────────────────────────────────────── */
   const [phase, setPhase] = useState<ScreenPhase>("answers");
+  const guide = useFirstGameGuide("results", phase === "running");
+  const bonusCoachVisible = isBonusRound && !bonusCoachDone && phase === "running";
   const phaseRef = useRef<ScreenPhase>("answers");
   const seqRunRef = useRef(false);
   const mountedRef = useRef(true);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   /* ── Timer management ───────────────────────────────────────────────────── */
   const timerIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -495,6 +516,19 @@ const ResultsScreen = () => {
     }
     // The gameplay music, if it is still playing, carries on into the vote.
     void AudioManager.stopTensionLoop();
+    {
+      // Analytics only: skipped = ended with time left on the clock.
+      const st = useGameStore.getState();
+      const runId = getAnalyticsGameId(st);
+      const left = Math.max(0, secondsLeftRef.current);
+      const total = st.gameSettings.discussionSeconds;
+      if (runId) {
+        recordDiscussionEnded(runId, (st.round || 0) + 1, {
+          skipped: left > 0,
+          usedSec: Math.min(total, Math.max(0, total - left)),
+        });
+      }
+    }
     setSecondsLeft(0);
 
     if (mode === "ONLINE") {
@@ -1139,7 +1173,39 @@ const ResultsScreen = () => {
 
   /* ── RENDER ────────────────────────────────────────────────────────────── */
 
+  // Party: the discussion clock stands still while a guide is open.
+  const coachOpen = guide.visible || bonusCoachVisible;
+  const pausedByCoachRef = useRef(false);
+  useEffect(() => {
+    if (mode === "ONLINE") return;
+    if (coachOpen && timerActiveRef.current) {
+      pausedByCoachRef.current = true;
+      timerActiveRef.current = false;
+      if (timerFinishTimeoutRef.current) {
+        clearTimeout(timerFinishTimeoutRef.current);
+        timerFinishTimeoutRef.current = null;
+      }
+      return;
+    }
+    if (!coachOpen && pausedByCoachRef.current) {
+      pausedByCoachRef.current = false;
+      timerActiveRef.current = true;
+      // The safety net that ends the discussion, from the seconds still left.
+      timerFinishTimeoutRef.current = setTimeout(
+        () => finalizeDiscussionRef.current(),
+        Math.max(1, secondsLeftRef.current) * 1000 + 5000,
+      );
+    }
+  }, [coachOpen, mode]);
+
+  // The guide starts at the top, so the question plate is on screen.
+  useEffect(() => {
+    if (guide.visible) scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [guide.visible]);
+
   return (
+    <View style={{ flex: 1 }}>
+    <BlurTargetView ref={guideBlurRef} style={{ flex: 1 }}>
     <FullBleedStack
       rootStyle={{ flex: 1, backgroundColor: "#0a0a0a" }}
       backdrop={<ResultsBackground />}
@@ -1177,7 +1243,7 @@ const ResultsScreen = () => {
               },
             ]}
           >
-            <View style={styles.namePlateShadow}>
+            <View ref={guidePlateRef} style={styles.namePlateShadow}>
               <ImageBackground
                 source={backgrounds.bg005}
                 resizeMode="stretch"
@@ -1196,16 +1262,18 @@ const ResultsScreen = () => {
                       {t("bonus_round_title")}
                     </CustomText>
                     <View style={styles.nameDivider} />
-                    <CustomText
-                      variant="h5"
-                      className="text-center"
-                      textColor="#592410"
-                      allowWrap
-                      sizeDelta={10}
-                      style={{ fontFamily: "SofiaSansExtraCondensed-SemiBold" }}
+                    {/* The question is not shown: a locked icon over two placeholder lines. */}
+                    <View
+                      style={styles.bonusHidden}
+                      accessible
+                      accessibilityLabel={t("bonus_intro_hidden_title")}
                     >
-                      {t("results_bonus_no_question")}
-                    </CustomText>
+                      <View style={styles.bonusLock}>
+                        <Ionicons name="eye-off" size={18} color="#FFF4D6" />
+                      </View>
+                      <View style={[styles.bonusBar, { width: "86%" }]} />
+                      <View style={[styles.bonusBar, { width: "58%" }]} />
+                    </View>
                     <View style={styles.nameDivider} />
                     <CustomText
                       variant="p-small"
@@ -1374,7 +1442,7 @@ const ResultsScreen = () => {
 
           {/* ── PICK: who voted for whom ──────────────────────────────────── */}
           {questionType === "pick" && (
-            <View className="px-6 gap-8" style={isTablet ? { width: "100%", maxWidth: 560 } : undefined}>
+            <View ref={guideAnswersRef} className="px-6 gap-8" style={isTablet ? { width: "100%", maxWidth: 560 } : undefined}>
               {votePairs.map(({ voter, target }, idx) => {
                 const voterImg = getAvatar(voter);
                 const targetImg = getAvatar(target);
@@ -1443,7 +1511,7 @@ const ResultsScreen = () => {
 
           {/* ── RATE / NUMBER: 2-per-row grid ─────────────────────────────── */}
           {(questionType === "rate" || questionType === "number") && (
-            <View className="px-6" style={[styles.rateNumberContainer, isTablet && { width: "100%", maxWidth: 560 }]}>
+            <View ref={guideAnswersRef} className="px-6" style={[styles.rateNumberContainer, isTablet && { width: "100%", maxWidth: 560 }]}>
               {answerRows.map((row, rowIdx) => (
                 <View
                   key={`row-${rowIdx}`}
@@ -1512,7 +1580,7 @@ const ResultsScreen = () => {
 
           {/* ── INPUT: per-player card with blurred header + animated body ────── */}
           {questionType === "input" && (
-            <View className="px-6" style={[styles.inputAnswersContainer, isTablet && { width: "100%", maxWidth: 560 }]}>
+            <View ref={guideAnswersRef} className="px-6" style={[styles.inputAnswersContainer, isTablet && { width: "100%", maxWidth: 560 }]}>
               {answerEntries.map(({ player, answer }, idx) => {
                 const avatar = getAvatar(player);
                 const playerIdx = players.findIndex((p) => p.id === player.id);
@@ -1643,6 +1711,36 @@ const ResultsScreen = () => {
         />
       </SafeAreaView>
     </FullBleedStack>
+    </BlurTargetView>
+      {bonusCoachVisible && (
+        <GameCoach
+          blurTarget={guideBlurRef}
+          steps={[
+            { target: guidePlateRef, title: t("bonus_intro_hidden_title"), body: t("bonus_intro_hidden") },
+            { target: guideAnswersRef, title: t("bonus_intro_votes_title"), body: t("bonus_intro_votes") },
+            { title: t("bonus_intro_secret_title"), body: t("bonus_intro_secret") },
+          ]}
+          onDone={() => setBonusCoachDone(true)}
+          onSkip={() => setBonusCoachDone(true)}
+        />
+      )}
+      {guide.visible && (
+        <GameCoach
+          blurTarget={guideBlurRef}
+          steps={[
+            // Everyone looks at this one screen: say so first.
+            {
+              title: t("guide_results_all_title"),
+              body: t(guide.online ? "guide_results_all_body_online" : "guide_results_all_body"),
+            },
+            { target: guidePlateRef, title: t("guide_results_title"), body: t("guide_results_body") },
+            { target: guideAnswersRef, title: t("guide_answers_title"), body: t(guide.online ? "guide_answers_body_online" : "guide_answers_body") },
+          ]}
+          onDone={guide.done}
+          onSkip={guide.skip}
+        />
+      )}
+    </View>
   );
 };
 
@@ -1682,6 +1780,17 @@ const styles = StyleSheet.create({
     marginVertical: 8,
     backgroundColor: "rgba(89,36,16,0.5)",
   },
+  bonusHidden: { width: "100%", alignItems: "center", gap: 8, paddingVertical: 4 },
+  bonusLock: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#762a05",
+    marginBottom: 2,
+  },
+  bonusBar: { height: 14, borderRadius: 7, backgroundColor: "rgba(89,36,16,0.25)" },
   timerWrapper: {
     position: "absolute",
     bottom: -64,

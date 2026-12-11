@@ -26,7 +26,9 @@ import AppImage from "../../components/AppImage";
 import { LinearGradient } from "expo-linear-gradient";
 import FullBleedStack from "../../components/FullBleedStack";
 import ImageBackgroundWithLoadGate from "../../components/ImageBackgroundWithLoadGate";
-import { ScrollView } from "react-native-gesture-handler";
+// Gesture Handler 3: the legacy ScrollView keeps `waitFor`, which lets the
+// rating slider (legacy Gesture API) win over the scroll.
+import { LegacyScrollView as ScrollView } from "react-native-gesture-handler";
 import {
   SafeAreaView,
   useSafeAreaInsets,
@@ -64,6 +66,10 @@ import {
 import OnlineWaitPlayersOverlay from "../../components/online/OnlineWaitPlayersOverlay";
 import { reportMultiplayerDiagnostic } from "../../utils/multiplayerDiagnostics";
 import { TIKTOK_ACCENT } from "../../constants/tiktokTheme";
+import type { TextInputInstance, ViewInstance } from "react-native";
+import GameCoach from "../../components/game/GameCoach";
+import { BlurTargetView } from "expo-blur";
+import { useFirstGameGuide } from "../../game/useFirstGameGuide";
 
 type Nav = StackNavigationProp<GameStackParamList, "Question">;
 type R = RouteProp<GameStackParamList, "Question">;
@@ -127,7 +133,23 @@ const QuestionScreen = () => {
   const [selectedPickId, setSelectedPickId] = useState<string | null>(null);
 
   const numberInputRef = useRef<any>(null);
-  const openInputRef = useRef<TextInput>(null);
+  const openInputRef = useRef<TextInputInstance>(null);
+  // First-game guide: the question plate, then where you answer.
+  const guidePlateRef = useRef<ViewInstance>(null);
+  const guideAnswerRef = useRef<ViewInstance>(null);
+  /** What the guide blurs on Android (iOS blurs what is behind it anyway). */
+  const guideBlurRef = useRef<ViewInstance>(null);
+  const [guideReady, setGuideReady] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setGuideReady(true), 1100);
+    return () => clearTimeout(id);
+  }, []);
+  // Party: every player once, as they get the phone. Online: on each player's own phone.
+  const guide = useFirstGameGuide(
+    "question",
+    guideReady,
+    mode === "ONLINE" ? undefined : players[playerIndex]?.id,
+  );
   const [isInputFocused, setIsInputFocused] = useState(false);
   const [rateSliderValue, setRateSliderValue] = useState(1);
   const sliderGestureRef = useRef(null);
@@ -405,6 +427,8 @@ const QuestionScreen = () => {
       : 0;
 
   return (
+    <View style={{ flex: 1 }}>
+    <BlurTargetView ref={guideBlurRef} style={{ flex: 1 }}>
     <FullBleedStack
       rootStyle={{ flex: 1, backgroundColor: "#0a0a0a" }}
       backdrop={
@@ -464,6 +488,7 @@ const QuestionScreen = () => {
           >
             <View style={{ paddingHorizontal: 24 }}>
               <Animated.View
+                ref={guidePlateRef as any}
                 style={[
                   styles.namePlateShadow,
                   {
@@ -511,7 +536,7 @@ const QuestionScreen = () => {
 
                   {/* Written answer — a TikTok-style field inside the plate, right under the question. */}
                   {isInput && (
-                    <View style={styles.openField}>
+                    <View ref={guideAnswerRef} style={styles.openField}>
                       <TextInput
                         ref={openInputRef}
                         value={openAnswer}
@@ -566,6 +591,7 @@ const QuestionScreen = () => {
             {/* CONTENT */}
             {isPick && (
               <View
+                ref={guideAnswerRef}
                 className="px-6"
                 style={{ marginTop: 64 }}
               >
@@ -636,7 +662,7 @@ const QuestionScreen = () => {
             )}
 
             {isRate && (
-              <View className="px-6" style={{ marginTop: 40 }}>
+              <View ref={guideAnswerRef} className="px-6" style={{ marginTop: 40 }}>
                 <RatingSlider
                   value={rateSliderValue}
                   onValueChange={setRateSliderValue}
@@ -662,7 +688,7 @@ const QuestionScreen = () => {
 {/* isInput SEND button is rendered outside the ScrollView below */}
 
             {isNumber && !isRate && !isInput && (
-              <View className="px-0" style={{ marginTop: 40 }}>
+              <View ref={guideAnswerRef} className="px-0" style={{ marginTop: 40 }}>
                 <Animated.View
                   style={{
                     opacity: numberInputOpacity,
@@ -855,6 +881,19 @@ const QuestionScreen = () => {
       />
     </SafeAreaView>
     </FullBleedStack>
+    </BlurTargetView>
+      {guide.visible && (
+        <GameCoach
+          blurTarget={guideBlurRef}
+          steps={[
+            { target: guidePlateRef, title: t("guide_question_title"), body: t("guide_question_body") },
+            { target: guideAnswerRef, title: t("guide_answer_title"), body: t(guide.online ? "guide_answer_body_online" : "guide_answer_body") },
+          ]}
+          onDone={guide.done}
+          onSkip={guide.skip}
+        />
+      )}
+    </View>
   );
 };
 

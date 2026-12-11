@@ -2,6 +2,7 @@
 import React, { useEffect, useReducer } from "react";
 
 import type { DmPlayerView } from "./dm.types";
+import type { DeathMatchSummary } from "../../../api/analytics";
 import DmMatchView from "./DmMatchView";
 import { DM_TIMING } from "./dm.constants";
 import {
@@ -13,7 +14,8 @@ import {
 
 type Props = {
   finalists: [DmPlayerView, DmPlayerView];
-  onFinished: (winnerIds: string[]) => void;
+  /** `summary` is for analytics only (format, visibility, rounds, replays). */
+  onFinished: (winnerIds: string[], summary?: DeathMatchSummary) => void;
 };
 
 /** Pass & play duel: one phone, this app decides everything, buttons move it on. */
@@ -25,9 +27,15 @@ export default function LocalDeathMatch({ finalists, onFinished }: Props) {
 
   useEffect(() => {
     if (state.phase.kind === "done" && state.winnerId) {
-      onFinished([state.winnerId]);
+      onFinished([state.winnerId], {
+        played: true,
+        format: state.settings?.format,
+        visibility: state.settings?.visibility,
+        rounds: state.history.length,
+        replays: state.history.filter((r) => r.winnerId === null).length,
+      });
     }
-  }, [onFinished, state.phase.kind, state.winnerId]);
+  }, [onFinished, state.phase.kind, state.winnerId, state.settings, state.history]);
 
   // The deciding round needs no tap: after a moment the celebration starts.
   const decided =

@@ -14,7 +14,8 @@ import {
   PLAYER_LEFT_GAME_MESSAGE_TYPE,
 } from "../../constants/onlineLobby";
 import { GameStackParamList } from "../../navigation/types";
-import { useGameStore } from "../../store/useGameStore";
+import { getAnalyticsGameId, useGameStore } from "../../store/useGameStore";
+import { recordPlayerLeft } from "../../analytics/runMetrics";
 import { useRoomNotificationStore } from "../../store/useRoomNotificationStore";
 
 type Nav = StackNavigationProp<GameStackParamList>;
@@ -60,6 +61,9 @@ export default function OnlineSessionSyncListener() {
       if (d.type === PLAYER_LEFT_GAME_MESSAGE_TYPE) {
         if (typeof d.fromPlayerId !== "string") return;
         if (d.fromPlayerId === onlinePlayerId) return;
+        // Analytics counter only (GAME_FINISHED.playersLeft, sent by the host).
+        const runId = getAnalyticsGameId(useGameStore.getState());
+        if (runId) recordPlayerLeft(runId, d.fromPlayerId);
         const name = players.find((p) => p.id === d.fromPlayerId)?.name ?? "?";
         showBanner(`player_left:${d.fromPlayerId}:${name}`);
         return;

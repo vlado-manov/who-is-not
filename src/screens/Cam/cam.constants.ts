@@ -82,6 +82,16 @@ export const CAM_LAYOUT = {
   heartSizeSmall: 20,
   /** Flight progress (0 = full screen, 1 = landed) at which the name ribbon starts fading in. */
   ribbonFadeStart: 0.5,
+  /** Player cards (profile-style): photo inset in a dark card, name row under it. */
+  cardRadius: 8,
+  cardBorderWidth: 1.5,
+  cardPadding: 6,
+  cardNameHeight: 34,
+  cardGap: 12,
+  cardSide: 14,
+  /** Space under the "Players" heading (beside the exit button) before the first cards. */
+  cardTopBelowExit: 76,
+  cardBottom: 12,
 } as const;
 
 export const CAM_MIN_PLAYERS = 3;
@@ -99,23 +109,6 @@ export const CAM_END_ALIVE_COUNT = 2;
 export const CAM_SELFIE_QUALITY = 0.6;
 export const CAM_KEEPSAKE_QUALITY = 0.85;
 export const CAM_CAPTURE_TIMEOUT_MS = 5000;
-
-/**
- * The roster grid is two columns side by side, each splitting the full height
- * between its photos (a "mosaic"): the numbers are how many photos each column
- * holds. With an odd count the columns simply hold different numbers — 3 is a
- * tall photo next to two stacked ones, 5 is two next to three — so no player
- * is ever stretched across a whole row on their own.
- */
-export const CAM_GRID_COLUMNS: Record<number, [number, number]> = {
-  3: [1, 2],
-  4: [2, 2],
-  5: [2, 3],
-  6: [3, 3],
-  7: [3, 4],
-  8: [4, 4],
-  9: [4, 5],
-};
 
 /** Below this cell height the name pill, hearts and VS badge get smaller. */
 export const CAM_COMPACT_CELL_HEIGHT = 170;

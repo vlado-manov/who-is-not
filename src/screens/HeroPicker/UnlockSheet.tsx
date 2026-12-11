@@ -6,7 +6,8 @@ import { useTranslation } from "react-i18next";
 import CamButton from "../../components/cam/CamButton";
 import CamSheet from "../../components/cam/CamSheet";
 import CamText from "../../components/cam/CamText";
-import { formatPrice, unlockOf } from "../../game/unlocks";
+import { unlockOf } from "../../game/unlocks";
+import { useLocalizedPrice } from "../../hooks/useLocalizedPrice";
 import { PARTY_ABOVE_TEN_ENABLED, PLAYER_LIMITS } from "../../game/playerLimits";
 import type { ICharacter } from "../../types/character";
 
@@ -37,11 +38,14 @@ export default function UnlockSheet({
 }: Props) {
   const { t } = useTranslation();
   const [buying, setBuying] = useState(false);
-  if (!item) return null;
-  const unlock = unlockOf(item);
+  const unlock = item ? unlockOf(item) : null;
+  const price = useLocalizedPrice(
+    unlock?.storeProductId,
+    unlock ? (unlock.discountPrice ?? unlock.price) : null,
+  );
+  if (!item || !unlock) return null;
   const action = unlock.action;
   const sold = unlock.mode === "BUY" || unlock.mode === "BUY_OR_ACTION";
-  const price = unlock.discountPrice ?? unlock.price;
   const isBaseHero = !item.parentCharacterId;
 
   const buy = async () => {
@@ -66,7 +70,7 @@ export default function UnlockSheet({
               <ActivityIndicator size="large" color="#FFFFFF" />
             ) : (
               <CamButton
-                title={t("lock_buy_cta", { price: formatPrice(price) })}
+                title={t("lock_buy_cta", { price })}
                 onPress={() => void buy()}
               />
             )

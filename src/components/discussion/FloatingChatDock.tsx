@@ -19,6 +19,7 @@ import CustomText from "../common/CustomText";
 import CustomInput from "../common/CustomInput";
 import CustomButton from "../common/CustomButton";
 import { backgrounds } from "../../../assets/backgrounds";
+import type { ScrollViewInstance } from "react-native";
 
 const { height: SCREEN_H } = Dimensions.get("window");
 const PANEL_MAX_H = Math.min(860, Math.round(SCREEN_H * 0.92));
@@ -56,7 +57,7 @@ export default function FloatingChatDock({
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const open = useRef(new Animated.Value(0)).current;
-  const scrollRef = useRef<ScrollView | null>(null);
+  const scrollRef = useRef<ScrollViewInstance | null>(null);
   const [draft, setDraft] = useState("");
   const [expanded, setExpanded] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);

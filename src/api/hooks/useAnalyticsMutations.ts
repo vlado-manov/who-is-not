@@ -1,4 +1,3 @@
-import { useMutation } from "@tanstack/react-query";
 import {
   trackCharacterSelected,
   trackGameFinished,
@@ -7,38 +6,26 @@ import {
   trackRoundStarted,
 } from "../analytics";
 
+/**
+ * Thin sync wrappers kept for compatibility. Analytics events are queued
+ * (`analyticsQueue.ts`), never awaited: `mutate` just enqueues.
+ */
 export function useTrackGameStartedMutation() {
-  return useMutation({
-    mutationFn: trackGameStarted,
-    retry: false,
-  });
+  return { mutate: trackGameStarted };
 }
 
 export function useTrackRoundStartedMutation() {
-  return useMutation({
-    mutationFn: trackRoundStarted,
-    retry: false,
-  });
+  return { mutate: trackRoundStarted };
 }
 
 export function useTrackRoundEndedMutation() {
-  return useMutation({
-    mutationFn: trackRoundEnded,
-    retry: false,
-  });
+  return { mutate: trackRoundEnded };
 }
 
 export function useTrackGameFinishedMutation() {
-  return useMutation({
-    mutationFn: trackGameFinished,
-    retry: false,
-  });
+  return { mutate: trackGameFinished };
 }
 
 export function useTrackCharacterSelectedMutation() {
-  return useMutation({
-    mutationFn: trackCharacterSelected,
-    retry: false,
-  });
+  return { mutate: trackCharacterSelected };
 }
-

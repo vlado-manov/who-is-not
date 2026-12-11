@@ -21,6 +21,8 @@ export interface IUser {
   premiumManageable?: boolean;
   /** A bought monthly subscription is still billed (also under Expert forever). */
   hasActiveStoreSubscription?: boolean;
+  /** Ties store purchases to this user (Apple appAccountToken / Google obfuscatedAccountId). */
+  storeAccountToken?: string;
   /** Paid-for heroes (bundles included); owning one adds an online place. */
   purchasedCharacterIds?: string[];
   lastLoggedIn: number;

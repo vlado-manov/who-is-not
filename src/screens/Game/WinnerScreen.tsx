@@ -39,12 +39,17 @@ import {
   HOST_SESSION_RESTART_MESSAGE_TYPE,
   WINNER_FACT_DISMISSED_MESSAGE_TYPE,
 } from "../../constants/onlineLobby";
-import { useGameStore } from "../../store/useGameStore";
+import { getAnalyticsGameId, useGameStore } from "../../store/useGameStore";
 import { useAuthStore } from "../../store/useUserStore";
 import { useHeroesStore } from "../../store/useHeroesStore";
 import { usePreventBack } from "../../hooks/usePreventBack";
 import { fetchRandomFunFact } from "../../api/questions";
-import { useTrackGameFinishedMutation } from "../../api/hooks/useAnalyticsMutations";
+import { trackGameFinished } from "../../api/analytics";
+import { trackRunStarted } from "../../analytics/trackRunStarted";
+import {
+  getRunMetrics,
+  setPendingNewHeroesReplay,
+} from "../../analytics/runMetrics";
 import AppImage from "../../components/AppImage";
 import CustomButton from "../../components/common/CustomButton";
 import CustomText from "../../components/common/CustomText";
@@ -111,7 +116,6 @@ export default function WinnerScreen() {
   const userId = useAuthStore((s) => s.user.id);
   // Counts this game for "play N games" unlocks — before any early return.
   useReportGameCompletion();
-  const trackGameFinishedMutation = useTrackGameFinishedMutation();
   const gameFinishedSentRef = useRef(false);
 
   useEffect(() => {
@@ -226,20 +230,43 @@ export default function WinnerScreen() {
     hasTwoWinners && mode !== "ONLINE" && winnerStageIndex === 1;
 
   const maybeTrackGameFinished = useCallback(() => {
-    if (!gameId) return;
     if (gameFinishedSentRef.current) return;
     if (mode === "ONLINE" && !onlineIsHost) return;
+    const st = useGameStore.getState();
+    const runId = getAnalyticsGameId(st);
+    if (!runId) return;
     gameFinishedSentRef.current = true;
-    trackGameFinishedMutation.mutate(
-      { gameId, mode, userId },
-      {
-        onError: (e) => {
-          gameFinishedSentRef.current = false;
-          console.warn("track GAME_FINISHED failed", e);
-        },
-      },
-    );
-  }, [gameId, mode, onlineIsHost, trackGameFinishedMutation, userId]);
+    const metrics = getRunMetrics(runId);
+    const dmPlayed = (st.deathMatchWinnerIds?.length ?? 0) > 0;
+    const deathMatch =
+      mode === "ONLINE"
+        ? { played: dmPlayed }
+        : dmPlayed
+          ? (metrics?.deathMatch ?? { played: true })
+          : { played: false };
+    // Queued (sync): survives going offline / closing the app.
+    trackGameFinished({
+      gameId: runId,
+      mode,
+      userId,
+      roundsPlayed: Math.max(metrics?.lastRoundIndex ?? 0, st.round ?? 0),
+      durationMs:
+        metrics?.startedAt != null ? Date.now() - metrics.startedAt : undefined,
+      endReason: dmPlayed
+        ? "deathmatch"
+        : winnerPlayers.length === 2
+          ? "co_winners"
+          : "last_standing",
+      winnerCharacterIds: winnerPlayers
+        .map((p) => p.characterId)
+        .filter((id): id is string => Boolean(id)),
+      winnerSkinIds: winnerPlayers
+        .map((p) => p.skinId)
+        .filter((id): id is string => Boolean(id)),
+      deathMatch,
+      playersLeft: mode === "ONLINE" ? (metrics?.playersLeft ?? 0) : undefined,
+    });
+  }, [mode, onlineIsHost, userId, winnerPlayers]);
 
   useEffect(() => {
     if (!showButtons) return;
@@ -933,6 +960,11 @@ export default function WinnerScreen() {
 
   const handleStartNewGame = () => {
     restartWithSamePlayersAndHeroes();
+    // A rematch is a new run (new gameRunId, replayOf = the run just played).
+    // Host / local only — guests follow via OnlineSessionSyncListener untracked.
+    if (mode !== "ONLINE" || onlineIsHost) {
+      trackRunStarted({ replayKind: "same_players" });
+    }
     navigation.dispatch(
       CommonActions.reset({
         index: 0,
@@ -945,6 +977,10 @@ export default function WinnerScreen() {
   };
 
   const handleStartWithDifferentHeroes = () => {
+    // The next new game (hero picker) is tracked as a replay of this run.
+    if (mode !== "ONLINE" || onlineIsHost) {
+      setPendingNewHeroesReplay(getAnalyticsGameId(useGameStore.getState()));
+    }
     resetGameState();
     const parent = navigation.getParent();
     parent?.dispatch(

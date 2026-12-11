@@ -6,14 +6,19 @@
  * Maps resizeMode (RN) to contentFit (expo-image).
  */
 import React, { useMemo } from "react";
-import { Platform } from "react-native";
+import { Platform, type ImageSourcePropType } from "react-native";
 import { Image, ImageProps } from "expo-image";
 
-type AppImageProps = ImageProps & {
+/**
+ * Also takes React Native's image sources: since RN 0.88 their arrays are
+ * `readonly`, which expo-image's type does not accept (the values are the same).
+ */
+type AppImageProps = Omit<ImageProps, "source"> & {
+  source?: ImageProps["source"] | ImageSourcePropType;
   resizeMode?: "contain" | "cover" | "stretch" | "center" | "repeat";
 };
 
-function sourceHasRemoteUri(source: ImageProps["source"]): boolean {
+function sourceHasRemoteUri(source: AppImageProps["source"]): boolean {
   if (source == null) return false;
   if (typeof source === "number") return false;
   if (Array.isArray(source)) {
@@ -90,6 +95,7 @@ export default function AppImage({
       priority={resolvedPriority}
       recyclingKey={recyclingKeyResolved}
       {...props}
+      source={props.source as ImageProps["source"]}
     />
   );
 }

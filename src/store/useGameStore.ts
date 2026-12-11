@@ -121,6 +121,10 @@ type GameState = {
    * `gameId`). Each run counts once as a game played to the end.
    */
   gameRunId?: string;
+  /** Analytics: 0 for a new game, +1 for every same-players rematch. */
+  analyticsRunIndex: number;
+  /** Analytics: the run id this run replays (rematch), if any. */
+  analyticsReplayOf?: string;
   currentRoundId?: string;
   mode: GameMode;
   roomCode?: string;
@@ -232,8 +236,20 @@ type GameState = {
   applyRoundLives: () => void;
 };
 
+/**
+ * The id analytics events use for the current run: a rematch keeps `gameId`
+ * but gets a new `gameRunId`, so every run is its own game in analytics.
+ */
+export function getAnalyticsGameId(
+  s: { gameRunId?: string; gameId?: string },
+): string | undefined {
+  return s.gameRunId ?? s.gameId;
+}
+
 export const useGameStore = create<GameState>((set, get) => ({
   gameId: undefined,
+  analyticsRunIndex: 0,
+  analyticsReplayOf: undefined,
   currentRoundId: undefined,
   mode: "LOCAL",
   onlineRoomId: undefined,
@@ -272,6 +288,8 @@ export const useGameStore = create<GameState>((set, get) => ({
     set({
       gameId,
       gameRunId: gameId,
+      analyticsRunIndex: 0,
+      analyticsReplayOf: undefined,
       mode: "ONLINE",
       currentRoundId: undefined,
       roomCode: p.joinCode,
@@ -327,7 +345,14 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   startGameSession: (mode) => {
     const gameId = `game_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    set({ gameId, gameRunId: gameId, mode, currentRoundId: undefined });
+    set({
+      gameId,
+      gameRunId: gameId,
+      analyticsRunIndex: 0,
+      analyticsReplayOf: undefined,
+      mode,
+      currentRoundId: undefined,
+    });
     return gameId;
   },
 
@@ -338,6 +363,8 @@ export const useGameStore = create<GameState>((set, get) => ({
     set({
       gameId: undefined,
       gameRunId: undefined,
+      analyticsRunIndex: 0,
+      analyticsReplayOf: undefined,
       currentRoundId: undefined,
       mode: "LOCAL",
       roomCode: undefined,
@@ -375,6 +402,9 @@ export const useGameStore = create<GameState>((set, get) => ({
   beginLocalGame: (count) =>
     set((s) => ({
       gameId: undefined,
+      gameRunId: undefined,
+      analyticsRunIndex: 0,
+      analyticsReplayOf: undefined,
       currentRoundId: undefined,
       mode: "LOCAL",
       phase: "lobby",
@@ -404,6 +434,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       usedQuestionIds: [],
       lives: {},
       lastAppliedLivesRoundKey: undefined,
+      deathMatchWinnerIds: undefined,
     })),
 
   addPlayer: (p) =>
@@ -563,6 +594,8 @@ export const useGameStore = create<GameState>((set, get) => ({
 
       return {
         gameRunId: `run_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        analyticsRunIndex: (s.analyticsRunIndex ?? 0) + 1,
+        analyticsReplayOf: s.gameRunId ?? s.gameId,
         currentRoundId: undefined,
         phase: "lobby" as const,
         round: 0,
@@ -583,6 +616,8 @@ export const useGameStore = create<GameState>((set, get) => ({
         lives: nextLives,
         lastAppliedLivesRoundKey: undefined,
         originalPlayers: allPlayers,
+        // The previous run's duel must not decide this run's winner.
+        deathMatchWinnerIds: undefined,
       };
     }),
 

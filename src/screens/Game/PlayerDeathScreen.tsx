@@ -46,6 +46,7 @@ import {
 import { PLAYER_LEFT_GAME_MESSAGE_TYPE } from "../../constants/onlineLobby";
 import AudioManager from "../../utils/audioManager";
 import { HERO_PICKER_TITLE_TO_HERO_GAP } from "../HeroPicker/constants/heroPicker.constants";
+import type { ViewInstance } from "react-native";
 
 type Nav = StackNavigationProp<GameStackParamList, "PlayerDeath">;
 type R = RouteProp<GameStackParamList, "PlayerDeath">;
@@ -626,7 +627,7 @@ export default function PlayerDeathScreen() {
   const heartsStaticOpacity = useRef(new Animated.Value(0)).current;
   const bgBlurOpacity = useRef(new Animated.Value(0)).current;
   const heartsFinalYRef = useRef(0);
-  const heartsSlotRef = useRef<View>(null);
+  const heartsSlotRef = useRef<ViewInstance>(null);
 
   const [showFlyingTitle, setShowFlyingTitle] = useState(false);
   const [showFlyingHearts, setShowFlyingHearts] = useState(false);

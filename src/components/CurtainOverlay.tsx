@@ -7,13 +7,13 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
 } from "react-native";
 import { useTranslation } from "react-i18next";
 import { images } from "../../assets/images";
 import AppImage from "./AppImage";
+import WebtzarIntro from "./WebtzarIntro";
 import CustomText from "./common/CustomText";
 import AudioManager from "../utils/audioManager";
 import {
@@ -48,7 +48,7 @@ type Props = {
   preloadBeforeAnimate?: () => Promise<void>;
   mode?: "classic" | "welcomeInitial";
   preloadWithProgress?: (
-    onProgress: (progress: number) => void
+    onProgress: (progress: number) => void,
   ) => Promise<void>;
 };
 
@@ -69,7 +69,6 @@ export default function CurtainOverlay({
   /** Module-level Dimensions can be 0 on Android before first layout — breaks logo/loader sizes. */
   const safeW = windowW > 0 ? windowW : W || 360;
   const safeH = windowH > 0 ? windowH : H || 640;
-  const logoBox = Math.max(48, Math.min(safeW * 0.4, 200));
   const { selectedBackgroundUri } = useWelcomeBackgroundVariant();
 
   const curtainTopSource =
@@ -87,8 +86,6 @@ export default function CurtainOverlay({
   const blackOverlayOpacity = useRef(new Animated.Value(0.8)).current;
   const logoOpacity = useRef(new Animated.Value(1)).current;
 
-  const welcomeLogoScale = useRef(new Animated.Value(1)).current;
-  const welcomeLogoOpacity = useRef(new Animated.Value(1)).current;
   const welcomeProgress = useRef(new Animated.Value(0)).current;
   const welcomeLoadingOpacity = useRef(new Animated.Value(1)).current;
   const welcomeIrisScale = useRef(new Animated.Value(1)).current;
@@ -116,10 +113,13 @@ export default function CurtainOverlay({
   const [imagesReady, setImagesReady] = useState(false);
   const [preloadDone, setPreloadDone] = useState(!preloadBeforeAnimate);
   const [welcomeCanStart, setWelcomeCanStart] = useState(false);
-  const [welcomeLoaderVisualReady, setWelcomeLoaderVisualReady] = useState(false);
-  const [welcomePhase, setWelcomePhase] = useState<
-    "boot" | "intro" | "loading"
-  >(isWelcomeInitial ? "boot" : "loading");
+  const [welcomeLoaderVisualReady, setWelcomeLoaderVisualReady] =
+    useState(false);
+  const [welcomePhase, setWelcomePhase] = useState<"intro" | "loading">(
+    isWelcomeInitial ? "intro" : "loading",
+  );
+  /** The Webtzar intro stays on top while its way out uncovers the loader. */
+  const [welcomeIntroShown, setWelcomeIntroShown] = useState(isWelcomeInitial);
 
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
@@ -201,71 +201,20 @@ export default function CurtainOverlay({
         typeof images.curtainBottom === "string"
           ? images.curtainBottom
           : (images.curtainBottom as { uri?: string })?.uri;
-      const urls = [
-        images.webtzarLogo.uri,
-        curtainTopUrl,
-        curtainBottomUrl,
-      ].filter((u): u is string => Boolean(u));
+      const urls = [curtainTopUrl, curtainBottomUrl].filter((u): u is string =>
+        Boolean(u),
+      );
       Promise.all(urls.map((u) => prefetchExpoImageUri(u)))
         .then(() => setImagesReady(true))
         .catch(() => setImagesReady(true));
-      return;
     }
-
-    let active = true;
-    const fallback = setTimeout(() => {
-      if (!active) return;
-      setImagesReady(true);
-      setWelcomePhase("intro");
-    }, 5000);
-
-    void (async () => {
-      await prefetchExpoImageUri(images.webtzarLogo.uri);
-      clearTimeout(fallback);
-      if (!active) return;
-      setImagesReady(true);
-      setWelcomePhase("intro");
-    })();
-
-    return () => {
-      active = false;
-      clearTimeout(fallback);
-    };
   }, [isWelcomeInitial]);
 
-  useEffect(() => {
-    if (!isWelcomeInitial) return;
-    if (welcomePhase !== "intro") return;
-
-    const pulseOne = () =>
-      Animated.sequence([
-        Animated.timing(welcomeLogoScale, {
-          toValue: 1.045,
-          duration: 900,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(welcomeLogoScale, {
-          toValue: 1,
-          duration: 900,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-      ]);
-
-    Animated.sequence([
-      pulseOne(),
-      pulseOne(),
-      Animated.timing(welcomeLogoOpacity, {
-        toValue: 0,
-        duration: 320,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-    ]).start(() => {
-      setWelcomePhase("loading");
-    });
-  }, [isWelcomeInitial, welcomeLogoOpacity, welcomeLogoScale, welcomePhase]);
+  /** The Webtzar intro starts its way out: put the loader in under it. */
+  const handleWelcomeIntroReveal = () => {
+    if (__DEV__) console.log("[boot] curtain: intro leaving -> loading");
+    setWelcomePhase("loading");
+  };
 
   useEffect(() => {
     if (!isWelcomeInitial) return;
@@ -327,6 +276,7 @@ export default function CurtainOverlay({
       const doPreloadWithProgress = preloadWithProgressRef.current;
       const doPreloadBeforeAnimate = preloadBeforeAnimateRef.current;
 
+      if (__DEV__) console.log("[boot] curtain: preloading assets");
       try {
         if (doPreloadWithProgress) {
           await doPreloadWithProgress((p) => {
@@ -344,6 +294,8 @@ export default function CurtainOverlay({
         setProgress(1);
       }
 
+      if (__DEV__)
+        console.log(`[boot] curtain: preload done (active=${active})`);
       if (!active) return;
       setProgress(1);
 
@@ -358,6 +310,7 @@ export default function CurtainOverlay({
           loaderOpacity.setValue(0);
         }
         setWelcomeCanStart(true);
+        if (__DEV__) console.log("[boot] curtain: start button shown");
 
         Animated.parallel([
           Animated.timing(startButtonOpacity, {
@@ -402,7 +355,7 @@ export default function CurtainOverlay({
         duration: 900,
         easing: Easing.linear,
         useNativeDriver: true,
-      })
+      }),
     );
 
     loop.start();
@@ -504,7 +457,7 @@ export default function CurtainOverlay({
             duration: durationMs,
             easing: Easing.out(Easing.cubic),
             useNativeDriver: true,
-          })
+          }),
         );
       }
       Animated.parallel(anims).start(({ finished }) => {
@@ -541,7 +494,7 @@ export default function CurtainOverlay({
             duration: PULSE_CYCLE_MS / 2,
             easing: Easing.inOut(Easing.ease),
             useNativeDriver: true,
-          })
+          }),
     );
 
     const timeUntilCurtainOpen =
@@ -622,246 +575,249 @@ export default function CurtainOverlay({
   ]);
 
   if (isWelcomeInitial) {
-    if (!imagesReady || welcomePhase === "boot") {
-      return (
-        <View
-          pointerEvents="auto"
-          style={[styles.container, { backgroundColor: "#000" }]}
+    // The gem turns while the loader's pictures come in (welcomeLoaderVisualReady).
+    const introOverlay = welcomeIntroShown ? (
+      <View pointerEvents="auto" style={[styles.container, styles.introLayer]}>
+        <WebtzarIntro
+          ready={welcomeLoaderVisualReady}
+          onReveal={handleWelcomeIntroReveal}
+          onDone={() => setWelcomeIntroShown(false)}
         />
-      );
-    }
+      </View>
+    ) : null;
 
-    if (welcomePhase === "intro") {
-      const introLogoAnimatedStyle =
-        Platform.OS === "android"
-          ? { opacity: welcomeLogoOpacity }
-          : {
-              opacity: welcomeLogoOpacity,
-              transform: [{ scale: welcomeLogoScale }],
-            };
+    const renderWelcomeLoading = () => {
+      if (!welcomeLoaderVisualReady) {
+        return (
+          <View
+            pointerEvents="auto"
+            style={[styles.container, { backgroundColor: "#000" }]}
+          />
+        );
+      }
 
-      return (
-        <View
-          pointerEvents="auto"
-          style={[styles.container, { backgroundColor: "#000" }]}
-        >
-          <Animated.View style={[styles.logoWrap, introLogoAnimatedStyle]}>
-            <Text style={styles.poweredBy}>powered by</Text>
-            <AppImage
-              source={images.webtzarLogo}
-              contentFit="contain"
-              style={{ width: logoBox, height: logoBox }}
-            />
-          </Animated.View>
-        </View>
-      );
-    }
-
-    if (!welcomeLoaderVisualReady) {
-      return (
-        <View
-          pointerEvents="auto"
-          style={[styles.container, { backgroundColor: "#000" }]}
-        />
-      );
-    }
-
-    if (Platform.OS === "android") {
-      return (
-        <View
-          pointerEvents="auto"
-          style={[styles.container, { backgroundColor: "#000" }]}
-        >
-          <Animated.View
-            style={[StyleSheet.absoluteFill, { opacity: welcomeLoadingOpacity }]}
-          >
-            <AppImage
-              source={{ uri: selectedBackgroundUri }}
-              contentFit="cover"
-              style={{
-                position: "absolute",
-                left: 0,
-                top: 0,
-                width: safeW,
-                height: safeH,
-              }}
-            />
-            <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-              <Animated.View
-                style={[styles.loaderShell, { opacity: loaderOpacity }]}
-              >
-              <View style={styles.loaderTrack}>
-                <View style={styles.loaderTrackSecond}>
-                  <Animated.View
-                    style={[styles.loaderFillClip, { width: loaderFillWidth }]}
-                  >
-                    <Animated.View
-                      style={[
-                        styles.loaderPatternRow,
-                        { transform: [{ translateX: loaderPatternShift }] },
-                      ]}
-                    >
-                      {Array.from({ length: LOADER_PATTERN_COUNT }).map(
-                        (_, idx) => (
-                          <AppImage
-                            key={`loader-pattern-${idx}`}
-                            source={{ uri: WELCOME_LOADER_FILL_URI }}
-                            contentFit="cover"
-                            style={styles.loaderPatternSegment}
-                          />
-                        ),
-                      )}
-                    </Animated.View>
-                  </Animated.View>
-                </View>
-              </View>
-              </Animated.View>
-
-              {welcomeCanStart && (
-                <Animated.View
-                  style={[
-                    styles.startButtonWrap,
-                    { opacity: startButtonOpacity },
-                  ]}
-                  pointerEvents="none"
-                >
-                  <Animated.View
-                    style={{
-                      transform: [
-                        {
-                          translateY: Animated.add(
-                            startButtonTranslateY,
-                            idleBounce,
-                          ),
-                        },
-                        { scale: startButtonScale },
-                        {
-                          rotate: idleRotate.interpolate({
-                            inputRange: [-1, 1],
-                            outputRange: ["-3deg", "3deg"],
-                          }),
-                        },
-                      ],
-                    }}
-                  >
-                    <CustomText
-                      variant="h2"
-                      className="text-center"
-                      textColor="#fff8e8"
-                      shadow
-                    >
-                      {t("start_btn")}
-                    </CustomText>
-                  </Animated.View>
-                </Animated.View>
-              )}
-              {/* Full-screen tap target — active once loading is done */}
-              {welcomeCanStart && (
-                <Pressable
-                  onPress={handleWelcomeStart}
-                  accessibilityRole="button"
-                  accessibilityLabel={t("start_btn")}
-                  style={StyleSheet.absoluteFill}
-                />
-              )}
-            </View>
-          </Animated.View>
-        </View>
-      );
-    }
-
-    return (
-      <Animated.View
-        pointerEvents="auto"
-        needsOffscreenAlphaCompositing={false}
-        style={[
-          styles.container,
-          {
-            backgroundColor: "#000",
-            opacity: welcomeLoadingOpacity,
-            transform: [{ scale: welcomeIrisScale }],
-            borderRadius: welcomeIrisRadius,
-            overflow: "hidden",
-          },
-        ]}
-      >
-        <AppImage
-          source={{ uri: selectedBackgroundUri }}
-          contentFit="cover"
-          style={StyleSheet.absoluteFill}
-        />
-
-        <Animated.View style={[styles.loaderShell, { opacity: loaderOpacity }]}>
-          <View style={styles.loaderTrack}>
-            <View style={styles.loaderTrackSecond}>
-              <Animated.View
-                style={[styles.loaderFillClip, { width: loaderFillWidth }]}
-              >
-                <Animated.View
-                  style={[
-                    styles.loaderPatternRow,
-                    { transform: [{ translateX: loaderPatternShift }] },
-                  ]}
-                >
-                  {Array.from({ length: LOADER_PATTERN_COUNT }).map((_, idx) => (
-                    <AppImage
-                      key={`loader-pattern-${idx}`}
-                      source={{ uri: WELCOME_LOADER_FILL_URI }}
-                      contentFit="cover"
-                      style={styles.loaderPatternSegment}
-                    />
-                  ))}
-                </Animated.View>
-              </Animated.View>
-            </View>
-          </View>
-        </Animated.View>
-
-        {welcomeCanStart && (
-          <Animated.View
-            style={[styles.startButtonWrap, { opacity: startButtonOpacity }]}
-            pointerEvents="none"
+      if (Platform.OS === "android") {
+        return (
+          <View
+            pointerEvents="auto"
+            style={[styles.container, { backgroundColor: "#000" }]}
           >
             <Animated.View
-              style={{
-                transform: [
-                  {
-                    translateY: Animated.add(
-                      startButtonTranslateY,
-                      idleBounce,
-                    ),
-                  },
-                  { scale: startButtonScale },
-                  {
-                    rotate: idleRotate.interpolate({
-                      inputRange: [-1, 1],
-                      outputRange: ["-3deg", "3deg"],
-                    }),
-                  },
-                ],
-              }}
+              style={[
+                StyleSheet.absoluteFill,
+                { opacity: welcomeLoadingOpacity },
+              ]}
             >
-              <CustomText
-                variant="h2"
-                className="text-center"
-                textColor="#fff8e8"
-                shadow
-              >
-                {t("start_btn")}
-              </CustomText>
+              <AppImage
+                source={{ uri: selectedBackgroundUri }}
+                contentFit="cover"
+                style={{
+                  position: "absolute",
+                  left: 0,
+                  top: 0,
+                  width: safeW,
+                  height: safeH,
+                }}
+              />
+              <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+                <Animated.View
+                  style={[styles.loaderShell, { opacity: loaderOpacity }]}
+                >
+                  <View style={styles.loaderTrack}>
+                    <View style={styles.loaderTrackSecond}>
+                      <Animated.View
+                        style={[
+                          styles.loaderFillClip,
+                          { width: loaderFillWidth },
+                        ]}
+                      >
+                        <Animated.View
+                          style={[
+                            styles.loaderPatternRow,
+                            { transform: [{ translateX: loaderPatternShift }] },
+                          ]}
+                        >
+                          {Array.from({ length: LOADER_PATTERN_COUNT }).map(
+                            (_, idx) => (
+                              <AppImage
+                                key={`loader-pattern-${idx}`}
+                                source={{ uri: WELCOME_LOADER_FILL_URI }}
+                                contentFit="cover"
+                                style={styles.loaderPatternSegment}
+                              />
+                            ),
+                          )}
+                        </Animated.View>
+                      </Animated.View>
+                    </View>
+                  </View>
+                </Animated.View>
+
+                {welcomeCanStart && (
+                  <Animated.View
+                    style={[
+                      styles.startButtonWrap,
+                      { opacity: startButtonOpacity },
+                    ]}
+                    pointerEvents="none"
+                  >
+                    <Animated.View
+                      style={{
+                        transform: [
+                          {
+                            translateY: Animated.add(
+                              startButtonTranslateY,
+                              idleBounce,
+                            ),
+                          },
+                          { scale: startButtonScale },
+                          {
+                            rotate: idleRotate.interpolate({
+                              inputRange: [-1, 1],
+                              outputRange: ["-3deg", "3deg"],
+                            }),
+                          },
+                        ],
+                      }}
+                    >
+                      <CustomText
+                        variant="h2"
+                        className="text-center"
+                        textColor="#fff8e8"
+                        shadow
+                      >
+                        {t("start_btn")}
+                      </CustomText>
+                    </Animated.View>
+                  </Animated.View>
+                )}
+                {/* Full-screen tap target — active once loading is done */}
+                {welcomeCanStart && (
+                  <Pressable
+                    onPress={handleWelcomeStart}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("start_btn")}
+                    style={StyleSheet.absoluteFill}
+                  />
+                )}
+              </View>
             </Animated.View>
-          </Animated.View>
-        )}
-        {/* Full-screen tap target — active once loading is done */}
-        {welcomeCanStart && (
-          <Pressable
-            onPress={handleWelcomeStart}
-            accessibilityRole="button"
-            accessibilityLabel={t("start_btn")}
+          </View>
+        );
+      }
+
+      return (
+        <Animated.View
+          pointerEvents="auto"
+          needsOffscreenAlphaCompositing={false}
+          style={[
+            styles.container,
+            {
+              backgroundColor: "#000",
+              opacity: welcomeLoadingOpacity,
+              transform: [{ scale: welcomeIrisScale }],
+              borderRadius: welcomeIrisRadius,
+              overflow: "hidden",
+            },
+          ]}
+        >
+          <AppImage
+            source={{ uri: selectedBackgroundUri }}
+            contentFit="cover"
             style={StyleSheet.absoluteFill}
           />
+
+          <Animated.View
+            style={[styles.loaderShell, { opacity: loaderOpacity }]}
+          >
+            <View style={styles.loaderTrack}>
+              <View style={styles.loaderTrackSecond}>
+                <Animated.View
+                  style={[styles.loaderFillClip, { width: loaderFillWidth }]}
+                >
+                  <Animated.View
+                    style={[
+                      styles.loaderPatternRow,
+                      { transform: [{ translateX: loaderPatternShift }] },
+                    ]}
+                  >
+                    {Array.from({ length: LOADER_PATTERN_COUNT }).map(
+                      (_, idx) => (
+                        <AppImage
+                          key={`loader-pattern-${idx}`}
+                          source={{ uri: WELCOME_LOADER_FILL_URI }}
+                          contentFit="cover"
+                          style={styles.loaderPatternSegment}
+                        />
+                      ),
+                    )}
+                  </Animated.View>
+                </Animated.View>
+              </View>
+            </View>
+          </Animated.View>
+
+          {welcomeCanStart && (
+            <Animated.View
+              style={[styles.startButtonWrap, { opacity: startButtonOpacity }]}
+              pointerEvents="none"
+            >
+              <Animated.View
+                style={{
+                  transform: [
+                    {
+                      translateY: Animated.add(
+                        startButtonTranslateY,
+                        idleBounce,
+                      ),
+                    },
+                    { scale: startButtonScale },
+                    {
+                      rotate: idleRotate.interpolate({
+                        inputRange: [-1, 1],
+                        outputRange: ["-3deg", "3deg"],
+                      }),
+                    },
+                  ],
+                }}
+              >
+                <CustomText
+                  variant="h2"
+                  className="text-center"
+                  textColor="#fff8e8"
+                  shadow
+                >
+                  {t("start_btn")}
+                </CustomText>
+              </Animated.View>
+            </Animated.View>
+          )}
+          {/* Full-screen tap target — active once loading is done */}
+          {welcomeCanStart && (
+            <Pressable
+              onPress={handleWelcomeStart}
+              accessibilityRole="button"
+              accessibilityLabel={t("start_btn")}
+              style={StyleSheet.absoluteFill}
+            />
+          )}
+        </Animated.View>
+      );
+    };
+
+    return (
+      <>
+        {/* same spot in the tree in both phases, so the intro is not remounted */}
+        {welcomePhase === "intro" ? (
+          <View
+            pointerEvents="auto"
+            style={[styles.container, { backgroundColor: "#000" }]}
+          />
+        ) : (
+          renderWelcomeLoading()
         )}
-      </Animated.View>
+        {introOverlay}
+      </>
     );
   }
 
@@ -893,12 +849,7 @@ export default function CurtainOverlay({
         style={[styles.logoWrap, { opacity: logoOpacity }]}
         pointerEvents="none"
       >
-        <Text style={styles.poweredBy}>powered by</Text>
-        <AppImage
-          source={images.webtzarLogo}
-          contentFit="contain"
-          style={{ width: logoBox, height: logoBox }}
-        />
+        <WebtzarIntro assembled />
       </Animated.View>
 
       <Animated.View
@@ -951,18 +902,12 @@ const styles = StyleSheet.create({
     width: "100%",
     height: "100%",
   },
+  introLayer: { zIndex: 10000 },
   logoWrap: {
     ...StyleSheet.absoluteFill,
     justifyContent: "center",
     alignItems: "center",
     zIndex: 20,
-  },
-  poweredBy: {
-    fontFamily: "OpenSans-Light",
-    fontSize: 14,
-    color: "rgba(255,255,255,0.9)",
-    marginBottom: 12,
-    letterSpacing: 1,
   },
   loaderShell: {
     position: "absolute",

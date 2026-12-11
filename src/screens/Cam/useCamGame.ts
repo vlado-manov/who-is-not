@@ -5,11 +5,17 @@ import type { CameraView } from "expo-camera";
 import { useTranslation } from "react-i18next";
 
 import {
+  ContentLanguage,
   trackGameFinished,
   trackGameStarted,
   trackRoundEnded,
   trackRoundStarted,
 } from "../../api/analytics";
+import {
+  hasStartedAGame,
+  markFirstGameStarted,
+} from "../../analytics/runMetrics";
+import { getAnalyticsTier } from "../../analytics/trackRunStarted";
 import { fetchQuestions } from "../../api/questions";
 import { pickRoundQuestions } from "../../game/pickRoundQuestions";
 import { normalizeLanguage } from "../../i18n";
@@ -38,10 +44,6 @@ import { useEntitlements } from "../../store/useEntitlements";
 export type CamLoadStatus = "idle" | "loading" | "error";
 export type CamSaveStatus = "idle" | "saving" | "saved" | "denied" | "failed";
 export type CamGame = ReturnType<typeof useCamGame>;
-
-function track(promise: Promise<unknown>) {
-  promise.catch((e) => console.warn("cam: analytics failed", e));
-}
 
 /**
  * Cam Mode game driver: owns the phase reducer and everything impure around it
@@ -73,6 +75,12 @@ export function useCamGame(
   const usedQuestionIdsRef = useRef<string[]>([]);
   const packsRef = useRef<string[]>([]);
   const gameIdRef = useRef<string | null>(null);
+  /** Analytics: run index (0 = first game, +1 per "play again") and the run it replays. */
+  const runIndexRef = useRef(0);
+  const replayOfRef = useRef<string | null>(null);
+  const runStartedAtRef = useRef(0);
+  const contentLangRef = useRef<ContentLanguage>("en");
+  const livesPerPlayerRef = useRef<number | undefined>(undefined);
   const capturedUrisRef = useRef<string[]>([]);
   /** `seq` of the phase whose button was already handled — drops double taps. */
   const handledSeqRef = useRef(-1);
@@ -100,9 +108,10 @@ export function useCamGame(
       const packs = (selectedPacks ?? CAM_DEFAULT_PACKS).slice(0, CAM_MAX_PACKS);
       setLoadStatus("loading");
       try {
+        const lang = normalizeLanguage(i18n.language) ?? "en";
         const all = await fetchQuestions({
           packs,
-          lang: normalizeLanguage(i18n.language) ?? "en",
+          lang,
           userId,
         });
         const usable = all.filter(
@@ -121,6 +130,8 @@ export function useCamGame(
         allowedTypesRef.current = playableTypes;
         usedQuestionIdsRef.current = [];
         packsRef.current = packs;
+        contentLangRef.current = lang as ContentLanguage;
+        livesPerPlayerRef.current = livesPerPlayer;
         setLoadStatus("idle");
         dispatch({ type: "SETUP_READY", count, livesPerPlayer });
       } catch (e) {
@@ -190,9 +201,18 @@ export function useCamGame(
     handledSeqRef.current = s.seq;
     if (s.phase.kind === "livesUpdate" && isCamGameFinished(s)) {
       if (gameIdRef.current) {
-        track(
-          trackGameFinished({ gameId: gameIdRef.current, mode: "LOCAL", userId }),
-        );
+        trackGameFinished({
+          gameId: gameIdRef.current,
+          mode: "LOCAL",
+          variant: "CAM",
+          userId,
+          roundsPlayed: s.roundsPlayed,
+          durationMs: runStartedAtRef.current
+            ? Date.now() - runStartedAtRef.current
+            : undefined,
+          endReason: "cam_lives",
+          deathMatch: { played: false },
+        });
       }
       dispatch({ type: "GAME_OVER" });
       return;
@@ -218,29 +238,43 @@ export function useCamGame(
     const yourLabel = pick.questionNameTarget ?? t("question_name_your");
     const index = s.roundsPlayed + 1;
     if (index === 1) {
+      // Every run (first game or "play again") gets its own id.
       gameIdRef.current = `cam_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-      track(
-        trackGameStarted({
-          gameId: gameIdRef.current,
-          mode: "LOCAL",
-          variant: "CAM",
-          playersCount: s.players.length,
-          language: i18n.language,
-          userId,
-          packs: packsRef.current,
-        }),
-      );
+      runStartedAtRef.current = Date.now();
+      const started = hasStartedAGame();
+      trackGameStarted({
+        gameId: gameIdRef.current,
+        mode: "LOCAL",
+        variant: "CAM",
+        playersCount: s.players.length,
+        language: i18n.language,
+        contentLanguage: contentLangRef.current,
+        userId,
+        packs: packsRef.current,
+        livesPerPlayer: livesPerPlayerRef.current,
+        firstGame: started === null ? undefined : !started,
+        tier: getAnalyticsTier(),
+        runIndex: runIndexRef.current,
+        replayOf: replayOfRef.current ?? undefined,
+        replayKind: replayOfRef.current ? "same_players" : undefined,
+        camTypes: allowedTypesRef.current,
+      });
+      markFirstGameStarted();
     }
     if (gameIdRef.current) {
-      track(
-        trackRoundStarted({
-          gameId: gameIdRef.current,
-          roundId: `${gameIdRef.current}_r${index}`,
-          mode: "LOCAL",
-          roundIndex: index,
-          userId,
-        }),
-      );
+      trackRoundStarted({
+        gameId: gameIdRef.current,
+        roundId: `${gameIdRef.current}_round_${index}`,
+        mode: "LOCAL",
+        variant: "CAM",
+        roundIndex: index,
+        userId,
+        questionType: pick.questionType,
+        bonus: false,
+        questionId: pick.baseId,
+        packSlug: base.packSlug,
+        aliveCount: alive.length,
+      });
     }
 
     dispatch({
@@ -270,15 +304,15 @@ export function useCamGame(
       if (handledSeqRef.current === s.seq) return;
       handledSeqRef.current = s.seq;
       if (gameIdRef.current) {
-        track(
-          trackRoundEnded({
-            gameId: gameIdRef.current,
-            roundId: `${gameIdRef.current}_r${s.round.index}`,
-            mode: "LOCAL",
-            roundIndex: s.round.index,
-            userId,
-          }),
-        );
+        trackRoundEnded({
+          gameId: gameIdRef.current,
+          roundId: `${gameIdRef.current}_round_${s.round.index}`,
+          mode: "LOCAL",
+          variant: "CAM",
+          roundIndex: s.round.index,
+          userId,
+          impostorCaught: caught,
+        });
       }
       dispatch({ type: "OUTCOME", caught });
     },
@@ -303,6 +337,11 @@ export function useCamGame(
     deleteCamFiles(stateRef.current.media.map((m) => m.uri));
     savedUrisRef.current.clear();
     setSaveStatus("idle");
+    // The next run replays this one (same players), with a new id at round 1.
+    if (gameIdRef.current) {
+      replayOfRef.current = gameIdRef.current;
+      runIndexRef.current += 1;
+    }
     dispatch({ type: "PLAY_AGAIN" });
   }, []);
 

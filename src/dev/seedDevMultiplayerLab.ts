@@ -484,22 +484,10 @@ export function seedRoundScreen() {
   store.initLives();
 }
 
-/** Round screen — бонус рунд: `round` = завършени рундове; 4 ⇒ показва се „рунд 5“ + Bonus overlay. */
-export function seedRoundBonusScreen() {
-  const vanessaId = resolveVanessaId();
-  const store = useGameStore.getState();
-  store.reset();
-  store.set({
-    mode: "LOCAL",
-    gameId: `dev_${Date.now()}`,
-    phase: "lobby",
-    round: 4,
-    players: threePlayers(vanessaId),
-    takenCharacters: [vanessaId],
-    gameSettings: defaultSettings(),
-    gameQuestions: DEV_STUB_QUESTIONS,
-  });
-  store.initLives();
+/** Results — бонус рунд with these heroes answering (any question type). */
+export function seedResultsBonusWithHeroes(type: QuestionTypeApi, heroIds: string[]) {
+  seedResultsScreenWithHeroes(type, heroIds);
+  useGameStore.getState().set({ round: 3, isBonusRound: true });
 }
 
 /** Results — бонус рунд (без масов въпрос в UI). */
@@ -512,6 +500,7 @@ export function seedResultsBonusScreen() {
       [DEV_IDS.p3]: DEV_IDS.local,
     },
     phase: "discussion",
+    round: 3,
     isBonusRound: true,
     questionType: "pick",
   });

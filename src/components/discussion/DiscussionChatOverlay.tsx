@@ -19,6 +19,7 @@ import CustomInput from "../common/CustomInput";
 import CustomButton from "../common/CustomButton";
 import { useTranslation } from "react-i18next";
 import { backgrounds } from "../../../assets/backgrounds";
+import type { ScrollViewInstance } from "react-native";
 
 const { height: SCREEN_H } = Dimensions.get("window");
 const PANEL_MAX_H = Math.min(520, Math.round(SCREEN_H * 0.62));
@@ -48,7 +49,7 @@ export default function DiscussionChatOverlay({
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const open = useRef(new Animated.Value(0)).current;
-  const scrollRef = useRef<ScrollView | null>(null);
+  const scrollRef = useRef<ScrollViewInstance | null>(null);
   const [draft, setDraft] = useState("");
 
   useEffect(() => {

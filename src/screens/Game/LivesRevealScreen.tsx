@@ -47,6 +47,7 @@ type PlayerUi = {
 const OVERLAP_RATIO = 1 / 3;
 const WIN_SLOW_FACTOR = 2;
 import { HEART_EMPTY_URI, HEART_FULL_URI } from "../../constants/heartImages";
+import type { ScrollViewInstance } from "react-native";
 
 const { width: SCREEN_W } = Dimensions.get("window");
 const MINUS_ONE_LIVE_URI =
@@ -213,7 +214,7 @@ const LivesRevealScreen = () => {
   const [canContinue, setCanContinue] = useState(false);
   const [showFocusSkip, setShowFocusSkip] = useState(false);
   const skipFocusRef = useRef(false);
-  const gridScrollRef = useRef<ScrollView>(null);
+  const gridScrollRef = useRef<ScrollViewInstance>(null);
   /** Where the grid and each of its rows sit in the scroll content. */
   const gridWrapYRef = useRef(0);
   const gridRowYRef = useRef<Record<number, number>>({});

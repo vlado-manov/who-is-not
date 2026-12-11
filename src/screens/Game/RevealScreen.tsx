@@ -2,7 +2,6 @@
 import { resolvePlayerHero } from "../../game/resolvePlayerHero";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  InteractionManager,
   View,
   ImageBackground,
   StyleSheet,
@@ -25,9 +24,8 @@ import CustomButton from "../../components/common/CustomButton";
 
 import { backgrounds } from "../../../assets/backgrounds";
 import QuestionPlate from "../../components/game/QuestionPlate";
-import { useAuthStore } from "../../store/useUserStore";
 import { useHeroesStore } from "../../store/useHeroesStore";
-import { useTrackRoundEndedMutation } from "../../api/hooks/useAnalyticsMutations";
+import { trackRoundEndedFromStore } from "../../analytics/trackRound";
 import { usePreventBack } from "../../hooks/usePreventBack";
 import { useTranslation } from "react-i18next";
 import { formatQuestionWithName } from "../../utils/formatQuestionText";
@@ -146,8 +144,6 @@ const RevealScreen = () => {
   const heroes = useHeroesStore((s) => s.heroes);
   const gameId = useGameStore((s) => s.gameId);
   const mode = useGameStore((s) => s.mode);
-  const onlineIsHost = useGameStore((s) => s.onlineIsHost);
-  const currentRoundId = useGameStore((s) => s.currentRoundId);
   const votes = useGameStore((s) => s.votes);
   const oddOneId = useGameStore((s) => s.oddOneId);
   const currentOddQuestionId = useGameStore((s) => s.currentOddQuestionId);
@@ -155,9 +151,6 @@ const RevealScreen = () => {
   const impostorNameSubstitute = useGameStore((s) => s.impostorNameSubstitute);
   const gameQuestions = useGameStore((s) => s.gameQuestions);
   const round = useGameStore((s) => s.round);
-  const userId = useAuthStore((s) => s.user.id);
-  const trackRoundEndedMutation = useTrackRoundEndedMutation();
-  const shouldTrackLifecycle = mode !== "ONLINE" || onlineIsHost;
   useEffect(() => {
     // Start immediately on mount — don't wait for the character image to load.
     // The title animation is independent of the character image layer; the image
@@ -362,9 +355,10 @@ const RevealScreen = () => {
       setTimeout(() => void AudioManager.playRevealTitleSplash(), 1000);
       entry.start(onEntryDone);
     };
-    const pending = InteractionManager.runAfterInteractions(() => {
+    // After the screen's own mounting work (InteractionManager is gone in RN 0.88).
+    const pending = setTimeout(() => {
       requestAnimationFrame(() => requestAnimationFrame(startEntry));
-    });
+    }, 0);
     const onEntryDone = () => {
       if (isContinuingRef.current) return;
       if (impostorWon) {
@@ -383,7 +377,7 @@ const RevealScreen = () => {
         revealCTA();
       }, 2000);
     };
-    return () => pending.cancel();
+    return () => clearTimeout(pending);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -724,23 +718,15 @@ const RevealScreen = () => {
   /* ACTION */
   /* -------------------------------------------------------------------------- */
 
-  const handleContinue = async () => {
+  const handleContinue = () => {
     isContinuingRef.current = true;
     stopRevealAnimations();
 
-    if (gameId && currentRoundId && shouldTrackLifecycle) {
-      try {
-        await trackRoundEndedMutation.mutateAsync({
-          gameId,
-          roundId: currentRoundId,
-          mode,
-          roundIndex: (round || 0) + 1,
-          userId,
-        });
-      } catch (e) {
-        console.warn("track ROUND_ENDED failed", e);
-      }
-    }
+    // Queued (sync) — never blocks the next screen. Host / local only.
+    trackRoundEndedFromStore({
+      roundIndex: (round || 0) + 1,
+      impostorCaught: Boolean(impostorLost),
+    });
 
     navigation.replace("LivesReveal");
   };

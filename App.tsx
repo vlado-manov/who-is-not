@@ -8,7 +8,6 @@ import { Asset } from "expo-asset";
 import {
   Linking,
   Platform,
-  StatusBar as RNStatusBar,
   View,
 } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -23,6 +22,7 @@ import { UserSettingsModalProvider } from "./src/context/UserSettingsModalContex
 import CurtainOverlay from "./src/components/CurtainOverlay";
 import CrashBoundary from "./src/components/CrashBoundary";
 import { useAuthStore } from "./src/store/useUserStore";
+import { startIapListener } from "./src/services/iapListener";
 import AudioManager from "./src/utils/audioManager";
 import { assertContractCompatibility } from "./src/api/contracts";
 import { queryClient } from "./src/api/queryClient";
@@ -47,6 +47,9 @@ import { prefetchExpoImageUri } from "./src/utils/prefetchExpoImage";
 import { registerForPushNotifications } from "./src/utils/pushNotifications";
 import * as Notifications from "expo-notifications";
 import { useGameStore } from "./src/store/useGameStore";
+import { initInstallId } from "./src/utils/installId";
+import { startAnalyticsQueue } from "./src/api/analyticsQueue";
+import { loadFirstGameFlag } from "./src/analytics/runMetrics";
 
 /** Same URI as `CurtainOverlay` loader strip — prefetch early for Android decode. */
 const WELCOME_CURTAIN_LOADER_URI =
@@ -161,6 +164,22 @@ async function preloadHeroPickerAssets(
   report(1);
 }
 
+/**
+ * Start reading (or creating) the install id as soon as the app code loads,
+ * before any screen mounts. It does not hold up the start screen: API requests
+ * sent before it finishes wait for it in apiRequest(). Never throws.
+ */
+void initInstallId();
+/**
+ * Analytics: load the persisted event queue and send what is left from earlier
+ * sessions (and again on every return to the foreground). Never throws.
+ */
+startAnalyticsQueue();
+loadFirstGameFlag();
+
+/** The longest the start screen waits for fonts and the saved language. */
+const STARTUP_GATE_TIMEOUT_MS = 6000;
+
 function ApiBootstrap() {
   useSyncHeroesStore();
   usePrefetchCharacterMedia();
@@ -235,13 +254,6 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (Platform.OS === "android") {
-      RNStatusBar.setTranslucent(true);
-      RNStatusBar.setBackgroundColor("transparent");
-    }
-  }, []);
-
-  useEffect(() => {
     void initCrashMonitor().then(async () => {
       const reports = await getStoredCrashReports();
       if (reports.length > 0) {
@@ -253,6 +265,9 @@ export default function App() {
     });
   }, []);
 
+  // Declared before the refs below use them (a const read before its line throws).
+  const soundEnabled = useAuthStore((s) => s.settings.soundEnabled);
+  const musicLevel = useAuthStore((s) => s.settings.musicLevel ?? 0.7);
   const soundEnabledRef = useRef(soundEnabled);
   const musicLevelRef = useRef(musicLevel);
   useEffect(() => { soundEnabledRef.current = soundEnabled; }, [soundEnabled]);
@@ -263,6 +278,20 @@ export default function App() {
     const refresh = () => void useAuthStore.getState().refreshEntitlements();
     if (useAuthStore.persist.hasHydrated()) refresh();
     return useAuthStore.persist.onFinishHydration(refresh);
+  }, []);
+
+  // Store purchases (new, approved later, unfinished): once the saved user is loaded.
+  useEffect(() => {
+    let stop: (() => void) | null = null;
+    const start = () => {
+      if (!stop) stop = startIapListener();
+    };
+    if (useAuthStore.persist.hasHydrated()) start();
+    const stopHydration = useAuthStore.persist.onFinishHydration(start);
+    return () => {
+      stopHydration();
+      stop?.();
+    };
   }, []);
 
   useEffect(() => {
@@ -290,16 +319,48 @@ export default function App() {
     };
   }, []);
 
+  /**
+   * Never stay on the black start screen: if fonts or the saved language are
+   * not ready in time, start anyway (system font / default language) and say
+   * which one was late in the log.
+   */
+  const [startupTimedOut, setStartupTimedOut] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setStartupTimedOut(true), STARTUP_GATE_TIMEOUT_MS);
+    return () => clearTimeout(id);
+  }, []);
+  useEffect(() => {
+    if (fontError) console.warn("[startup] fonts failed to load:", fontError.message);
+  }, [fontError]);
+  useEffect(() => {
+    if (!startupTimedOut) return;
+    if (!(fontsLoaded || fontError) || !languageReady) {
+      console.warn(
+        `[startup] still waiting after ${STARTUP_GATE_TIMEOUT_MS} ms - fonts: ${
+          fontsLoaded ? "ready" : fontError ? "failed" : "NOT READY"
+        }, language: ${languageReady ? "ready" : "NOT READY"}. Starting anyway.`,
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startupTimedOut]);
+
   /** If font loading fails (common on some web setups), don't block the app forever */
-  const fontsReady = fontsLoaded || fontError != null;
-  const canShowCurtain = fontsReady && languageReady;
+  const fontsReady = fontsLoaded || fontError != null || startupTimedOut;
+  const canShowCurtain = fontsReady && (languageReady || startupTimedOut);
+  useEffect(() => {
+    if (__DEV__) {
+      console.log(
+        `[boot] fonts=${fontsLoaded ? "ok" : fontError ? "error" : "waiting"} language=${
+          languageReady ? "ok" : "waiting"
+        } -> ${canShowCurtain ? "showing the app" : "black start screen"}`,
+      );
+    }
+  }, [fontsLoaded, fontError, languageReady, canShowCurtain]);
 
   const onCurtainDone = () => {
     setAppReady(true);
   };
 
-  const soundEnabled = useAuthStore((s) => s.settings.soundEnabled);
-  const musicLevel = useAuthStore((s) => s.settings.musicLevel ?? 0.7);
   const sfxLevel = useAuthStore((s) => s.settings.sfxLevel ?? 0.8);
   const userId = useAuthStore((s) => s.user.id);
   const notificationsEnabled = useAuthStore((s) => s.settings.notificationsEnabled);
@@ -405,6 +466,7 @@ export default function App() {
           onReady={() => {
             onNavReadyAudio();
             const route = navRef.current?.getCurrentRoute?.()?.name;
+            if (__DEV__) console.log(`[boot] navigation ready, first screen: ${route}`);
             lastRouteRef.current = route;
             if (route) void addCrashBreadcrumb("route_ready", { route });
             if (pendingNavRef.current) {

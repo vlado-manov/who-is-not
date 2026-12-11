@@ -8,7 +8,6 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
-import { CamNameRibbon } from "./CamRosterGrid";
 import { CAM_LAYOUT } from "../../screens/Cam/cam.constants";
 import type { CamRect } from "../../screens/Cam/cam.types";
 
@@ -18,7 +17,6 @@ type Props = {
   to: CamRect;
   durationMs: number;
   /** Name band that fades in while the photo lands. */
-  ribbon?: { name: string; color: string; topInset: number };
   border: { color: string; width: number; radius: number };
 };
 
@@ -31,7 +29,6 @@ export default function CamFlyingPhoto({
   from,
   to,
   durationMs,
-  ribbon,
   border,
 }: Props) {
   // 0 = from, 1 = to. Runs once on mount, so a re-render never replays the flight.
@@ -47,36 +44,21 @@ export default function CamFlyingPhoto({
     width: interpolate(progress.value, [0, 1], [from.width, to.width]),
     height: interpolate(progress.value, [0, 1], [from.height, to.height]),
     borderWidth: interpolate(progress.value, [0, 1], [0, border.width]),
+    // Full screen has square corners; the card it lands in is rounded.
+    borderRadius: interpolate(progress.value, [0, 1], [0, border.radius]),
   }));
 
-  const ribbonStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(
-      progress.value,
-      [CAM_LAYOUT.ribbonFadeStart, 1],
-      [0, 1],
-      "clamp",
-    ),
-  }));
 
   return (
     <Animated.View
       pointerEvents="none"
       style={[
         styles.box,
-        { borderColor: border.color, borderRadius: border.radius },
+        { borderColor: border.color },
         boxStyle,
       ]}
     >
       <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
-      {ribbon && (
-        <Animated.View style={[StyleSheet.absoluteFill, ribbonStyle]}>
-          <CamNameRibbon
-            name={ribbon.name}
-            color={ribbon.color}
-            topInset={ribbon.topInset}
-          />
-        </Animated.View>
-      )}
     </Animated.View>
   );
 }

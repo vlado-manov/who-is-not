@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ScrollView, View, StyleSheet } from "react-native";
+import { Alert, ScrollView, View, StyleSheet } from "react-native";
+import { useDemoUnlocks } from "../../store/useDemoUnlocks";
+import { resetFirstGameGuide } from "../../game/useFirstGameGuide";
 import {
   CompositeNavigationProp,
   useFocusEffect,
@@ -32,7 +34,7 @@ import {
   seedLivesRevealScreen,
   seedPassDeviceGameplay,
   seedResultsBonusScreen,
-  seedRoundBonusScreen,
+  seedResultsBonusWithHeroes,
   seedPlayerDeathContinue,
   seedPlayerDeathWatchDemo,
   seedPreReveal,
@@ -293,7 +295,7 @@ export default function DevMultiplayerLabScreen() {
       onPress: () => go(seedResultsScreen, "Results"),
     },
     {
-      label: "Results - bonus (round 5)",
+      label: "Results - bonus round (question hidden)",
       onPress: () => go(seedResultsBonusScreen, "Results"),
     },
     {
@@ -433,10 +435,6 @@ export default function DevMultiplayerLabScreen() {
       label: "Round (normal)",
       onPress: () => go(seedRoundScreen, "Round"),
     },
-    {
-      label: "Round - bonus (display 5)",
-      onPress: () => go(seedRoundBonusScreen, "Round"),
-    },
 
   ];
 
@@ -486,6 +484,90 @@ export default function DevMultiplayerLabScreen() {
               glowColor="rgba(41,255,25,0.8)"
               shadowColor="#005f07"
             />
+
+            {/* Demo purchases live in memory: this forgets them without restarting. */}
+            <CustomButton
+              title="Reset demo purchases (Premium / Maniac / heroes)"
+              fullWidth
+              btnSize="sm"
+              fontSize="sm"
+              onPress={() => {
+                useDemoUnlocks.getState().resetAll();
+                Alert.alert("Demo purchases cleared");
+              }}
+              backgroundImage={backgrounds.bg015}
+              shadowColor="#2a0a0a"
+            />
+
+            {/* First-game guide: each button restarts it (even on this device) at that moment. */}
+            {[
+              {
+                title: "First-game guide - 1. question",
+                run: () =>
+                  go(
+                    () => seedQuestionScreenWithTexts("pick", getRandomDevQuestionPair("pick"), false),
+                    "Question",
+                    { playerIndex: 0 },
+                  ),
+              },
+              { title: "First-game guide - 2. answers", run: () => go(seedResultsScreen, "Results") },
+              { title: "First-game guide - 3. vote", run: () => go(seedVoteScreen, "Vote", { voterIndex: 0 }) },
+              {
+                // Same screen marked ONLINE, to read the online wording (no server: don't answer).
+                title: "First-game guide - online question",
+                run: () =>
+                  go(
+                    () => {
+                      seedQuestionScreenWithTexts("pick", getRandomDevQuestionPair("pick"), false);
+                      useGameStore.getState().set({ mode: "ONLINE" });
+                    },
+                    "Question",
+                    { playerIndex: 0 },
+                  ),
+              },
+            ].map((b) => (
+              <CustomButton
+                key={b.title}
+                title={b.title}
+                fullWidth
+                btnSize="sm"
+                fontSize="sm"
+                onPress={() => {
+                  resetFirstGameGuide();
+                  b.run();
+                }}
+                backgroundImage={backgrounds.bg026}
+                shadowColor="#005f07"
+              />
+            ))}
+
+            {/* Bonus round: it is only revealed (and explained) on the results screen. */}
+            {[
+              { title: "Bonus round - results (pick)", run: () => go(seedResultsBonusScreen, "Results") },
+              {
+                title: "Bonus round - results (number, pick heroes)",
+                run: () =>
+                  pickHeroes(3, 6, (ids) => go(() => seedResultsBonusWithHeroes("number", ids), "Results")),
+              },
+              {
+                title: "Bonus round - results (input, pick heroes)",
+                run: () =>
+                  pickHeroes(3, 6, (ids) => go(() => seedResultsBonusWithHeroes("input", ids), "Results")),
+              },
+            ].map((b) => (
+              <CustomButton
+                key={b.title}
+                title={b.title}
+                fullWidth
+                btnSize="sm"
+                fontSize="sm"
+                onPress={b.run}
+                backgroundImage={backgrounds.bg018}
+                glow
+                glowColor="rgba(255,204,0,1)"
+                shadowColor="#834400"
+              />
+            ))}
 
             {rows.map((r) => (
               <View key={r.label}>

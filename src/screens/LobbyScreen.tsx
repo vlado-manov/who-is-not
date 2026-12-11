@@ -17,7 +17,7 @@ import {
 import AudioManager from "../utils/audioManager";
 import { useGameStore } from "../store/useGameStore";
 import { useAuthStore } from "../store/useUserStore";
-import { useTrackGameStartedMutation } from "../api/hooks/useAnalyticsMutations";
+import { trackRunStarted } from "../analytics/trackRunStarted";
 import { fetchQuestions } from "../api/questions";
 import i18n from "../i18n";
 import { usePreventBack } from "../hooks/usePreventBack";
@@ -34,16 +34,12 @@ export default function LobbyScreen() {
   const navigation = useNavigation<HeroNav>();
   const { width: W, height: H } = useWindowDimensions();
   usePreventBack();
-  const playersCount = useGameStore(
-    (s) => s.targetPlayersCount ?? s.players.length,
-  );
   const mode = useGameStore((s) => s.mode);
   const existingGameId = useGameStore((s) => s.gameId);
   const gameSettings = useGameStore((s) => s.gameSettings);
   const setGameQuestions = useGameStore((s) => s.setGameQuestions);
   const startGameSession = useGameStore((s) => s.startGameSession);
   const userId = useAuthStore((s) => s.user.id);
-  const trackGameStartedMutation = useTrackGameStartedMutation();
   const topY = useRef(new Animated.Value(CURTAIN_CLOSED)).current;
   const botY = useRef(new Animated.Value(CURTAIN_CLOSED)).current;
   const curtainTopSource =
@@ -179,19 +175,9 @@ export default function LobbyScreen() {
           return;
         }
 
-        const gameId = existingGameId ?? startGameSession(mode);
-        try {
-          await trackGameStartedMutation.mutateAsync({
-            gameId,
-            mode,
-            playersCount: Math.max(playersCount || 1, 1),
-            language: i18n.language,
-            userId,
-            packs: packSlugs,
-          });
-        } catch (e) {
-          console.warn("track GAME_STARTED failed", e);
-        }
+        if (!existingGameId) startGameSession(mode);
+        // Queued (sync) — never delays the curtains. Host / local only.
+        trackRunStarted({ contentLanguage: lang, packs: packSlugs });
 
         AudioManager.playBackgroundGame();
 

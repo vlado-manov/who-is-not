@@ -37,7 +37,7 @@ export default function HeroSliderComponent({
   };
 
   return (
-    <View className="w-full mt-[40px]">
+    <View className="w-full">
       <FlatList
         data={data}
         keyExtractor={(it) => it.id}

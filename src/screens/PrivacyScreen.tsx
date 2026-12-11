@@ -10,6 +10,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { useNavigation } from "@react-navigation/native";
 import { StackNavigationProp } from "@react-navigation/stack";
 import { Ionicons } from "@expo/vector-icons";
+import { useTranslation } from "react-i18next";
 import { LinearGradient } from "expo-linear-gradient";
 
 import { OnboardingStackParamList } from "../navigation/types";
@@ -66,6 +67,7 @@ const sections = [
 export default function PrivacyScreen() {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
 
   return (
     <View style={styles.root}>
@@ -108,15 +110,28 @@ export default function PrivacyScreen() {
             WhoIsNot ("we", "us", or "our") is committed to protecting your privacy. This policy explains how we collect, use, and protect your information when you use our mobile application.
           </CustomText>
 
-          {sections.map((s) => (
-            <View key={s.title} style={styles.section}>
-              <CustomText variant="p" style={styles.sectionTitle}>
-                {s.title}
-              </CustomText>
-              <CustomText variant="p-small" style={styles.sectionBody} allowWrap>
-                {s.body}
-              </CustomText>
-            </View>
+          {sections.map((s, index) => (
+            <React.Fragment key={s.title}>
+              <View style={styles.section}>
+                <CustomText variant="p" style={styles.sectionTitle}>
+                  {s.title}
+                </CustomText>
+                <CustomText variant="p-small" style={styles.sectionBody} allowWrap>
+                  {s.body}
+                </CustomText>
+              </View>
+              {index === 0 ? (
+                // Install id used for anonymous usage statistics (localized).
+                <View style={styles.section}>
+                  <CustomText variant="p" style={styles.sectionTitle}>
+                    {t("privacy_install_id_title")}
+                  </CustomText>
+                  <CustomText variant="p-small" style={styles.sectionBody} allowWrap>
+                    {t("privacy_install_id_body")}
+                  </CustomText>
+                </View>
+              ) : null}
+            </React.Fragment>
           ))}
         </ScrollView>
       </SafeAreaView>

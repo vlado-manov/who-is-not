@@ -15,6 +15,9 @@ import { IBundle } from "../../types/bundle";
 import CustomText from "../common/CustomText";
 import { useTranslation } from "react-i18next";
 import { formatPrice } from "../../game/unlocks";
+import { useStorePrice } from "../../hooks/useLocalizedPrice";
+import type { TFunction } from "i18next";
+import { TIKTOK_ACCENT, TIKTOK_ACCENT_PRESSED, TIKTOK_ON_ACCENT } from "../../constants/tiktokTheme";
 
 type Props = {
   item: IBundle;
@@ -41,6 +44,27 @@ const toSrc = (
 };
 
 // ── Chest-reveal layout (All Heroes Pack) ────────────────────────────────────
+/**
+ * A bundle's prices: the store's price in the player's currency when known.
+ * Its "worth" (heroes one by one) is only in our own currency, so it is shown
+ * struck through only when the store sells in that currency too.
+ */
+function useBundlePrices(item: IBundle, t: TFunction) {
+  const store = useStorePrice(item.storeProductId);
+  const sameCurrency = !store || store.currency === item.currency;
+  const toCents = (euros: number) => Math.round(euros * 100);
+  const now = store?.displayPrice ?? formatPrice(toCents(item.discountPrice), item.currency);
+  const was = sameCurrency ? formatPrice(toCents(item.price), item.currency) : null;
+  const badge =
+    item.priceNote ??
+    (sameCurrency
+      ? t("store_save_amount", {
+          amount: formatPrice(toCents(item.price - item.discountPrice), item.currency),
+        })
+      : t("store_save_percent", { percent: item.discountPercentage ?? 0 }));
+  return { now, was, badge };
+}
+
 function ChestBundle({
   item,
   onSelect,
@@ -69,6 +93,19 @@ function ChestBundle({
   const floatY = useRef(new Animated.Value(0)).current;
   const triggered = useRef(false);
   const [layoutY, setLayoutY] = useState(-1);
+  const savePulse = useRef(new Animated.Value(0)).current;
+
+  // The saving sticker breathes so it catches the eye.
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(savePulse, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+        Animated.timing(savePulse, { toValue: 0, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [savePulse]);
 
   // Float animation for closed chest while waiting
   useEffect(() => {
@@ -172,11 +209,7 @@ function ChestBundle({
     });
   };
 
-  const badgeLabel =
-    item.priceNote ??
-    t("store_save_amount", {
-      amount: formatPrice(Math.round((item.price - item.discountPrice) * 100)),
-    });
+  const { now: nowPrice, was: wasPrice, badge: badgeLabel } = useBundlePrices(item, t);
   const closedUri = toUri(item.closedImage);
   const openUri = toUri(item.image);
 
@@ -281,22 +314,42 @@ function ChestBundle({
             )}
           </View>
 
+          {/* Saving sticker on the top-left corner of the chest. */}
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              chestStyles.saveSticker,
+              {
+                transform: [
+                  { rotate: "-8deg" },
+                  { scale: savePulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }) },
+                ],
+              },
+            ]}
+          >
+            <LinearGradient
+              colors={[TIKTOK_ACCENT, TIKTOK_ACCENT_PRESSED]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={chestStyles.saveFill}
+            >
+              <CustomText style={chestStyles.saveText} maxFontSizeMultiplier={1.1}>
+                {badgeLabel}
+              </CustomText>
+            </LinearGradient>
+          </Animated.View>
+
           {/* Text */}
           <View style={chestStyles.info}>
             <CustomText style={chestStyles.title}>{item.title}</CustomText>
             <CustomText style={chestStyles.summary}>{item.summary}</CustomText>
             <View style={chestStyles.priceRow}>
-              <CustomText style={chestStyles.original}>
-                {formatPrice(Math.round(item.price * 100))}
-              </CustomText>
+              {wasPrice ? (
+                <CustomText style={chestStyles.original}>{wasPrice}</CustomText>
+              ) : null}
               <CustomText style={chestStyles.discounted}>
-                {formatPrice(Math.round(item.discountPrice * 100))}
+                {nowPrice}
               </CustomText>
-              <View style={chestStyles.badge}>
-                <CustomText style={chestStyles.badgeText}>
-                  {badgeLabel}
-                </CustomText>
-              </View>
             </View>
           </View>
 
@@ -309,7 +362,7 @@ function ChestBundle({
               style={chestStyles.btn}
             >
               <CustomText style={chestStyles.btnText}>
-                {t("store_get_for", { price: formatPrice(Math.round(item.discountPrice * 100)) })}
+                {t("store_get_for", { price: nowPrice })}
               </CustomText>
             </LinearGradient>
           </View>
@@ -368,15 +421,30 @@ const chestStyles = StyleSheet.create({
     textDecorationLine: "line-through",
   },
   discounted: { color: "#FFD43B", fontSize: 26, fontWeight: "900" },
-  badge: {
-    backgroundColor: "rgba(147,51,234,0.7)",
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "rgba(147,51,234,0.5)",
+  saveSticker: {
+    position: "absolute",
+    top: 16,
+    left: 14,
+    zIndex: 3,
+    borderRadius: 14,
+    borderWidth: 2.5,
+    borderColor: "#FFFFFF",
+    boxShadow: `0px 4px 0px ${TIKTOK_ACCENT_PRESSED}, 0px 0px 18px rgba(241,147,32,0.75)`,
   },
-  badgeText: { color: "#e9d5ff", fontSize: 11, fontWeight: "800" },
+  saveFill: {
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+  },
+  saveText: {
+    color: TIKTOK_ON_ACCENT,
+    fontSize: 19,
+    fontWeight: "900",
+    letterSpacing: 0.4,
+    textShadowColor: "rgba(0,0,0,0.25)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
+  },
   btnWrap: { overflow: "hidden" },
   btn: { paddingVertical: 15, alignItems: "center" },
   btnText: { color: "#fff", fontSize: 16, fontWeight: "900" },
@@ -422,11 +490,7 @@ function CharacterBundle({
     ).start();
   }, [floatY]);
 
-  const badgeLabel =
-    item.priceNote ??
-    t("store_save_amount", {
-      amount: formatPrice(Math.round((item.price - item.discountPrice) * 100)),
-    });
+  const { now: nowPrice, was: wasPrice, badge: badgeLabel } = useBundlePrices(item, t);
 
   return (
     <Animated.View
@@ -469,11 +533,11 @@ function CharacterBundle({
             <CustomText style={charStyles.summary}>{item.summary}</CustomText>
 
             <View style={charStyles.priceRow}>
-              <CustomText style={charStyles.original}>
-                {formatPrice(Math.round(item.price * 100))}
-              </CustomText>
+              {wasPrice ? (
+                <CustomText style={charStyles.original}>{wasPrice}</CustomText>
+              ) : null}
               <CustomText style={charStyles.discounted}>
-                {formatPrice(Math.round(item.discountPrice * 100))}
+                {nowPrice}
               </CustomText>
             </View>
             <View style={charStyles.badge}>
@@ -491,7 +555,7 @@ function CharacterBundle({
             style={charStyles.btn}
           >
             <CustomText style={charStyles.btnText}>
-              {t("store_get_for", { price: formatPrice(Math.round(item.discountPrice * 100)) })}
+              {t("store_get_for", { price: nowPrice })}
             </CustomText>
           </LinearGradient>
         </View>
@@ -601,11 +665,7 @@ function DefaultBundle({
   };
 }) {
   const { t } = useTranslation();
-  const badgeLabel =
-    item.priceNote ??
-    t("store_save_amount", {
-      amount: formatPrice(Math.round((item.price - item.discountPrice) * 100)),
-    });
+  const { now: nowPrice, was: wasPrice, badge: badgeLabel } = useBundlePrices(item, t);
 
   return (
     <Animated.View
@@ -645,11 +705,11 @@ function DefaultBundle({
             <CustomText style={defStyles.title}>{item.title}</CustomText>
             <CustomText style={defStyles.summary}>{item.summary}</CustomText>
             <View style={defStyles.priceRow}>
-              <CustomText style={defStyles.original}>
-                {formatPrice(Math.round(item.price * 100))}
-              </CustomText>
+              {wasPrice ? (
+                <CustomText style={defStyles.original}>{wasPrice}</CustomText>
+              ) : null}
               <CustomText style={defStyles.discounted}>
-                {formatPrice(Math.round(item.discountPrice * 100))}
+                {nowPrice}
               </CustomText>
               <View style={defStyles.badge}>
                 <CustomText style={defStyles.badgeText}>
@@ -666,7 +726,7 @@ function DefaultBundle({
               style={defStyles.btn}
             >
               <CustomText style={defStyles.btnText}>
-                {t("store_get_for", { price: formatPrice(Math.round(item.discountPrice * 100)) })}
+                {t("store_get_for", { price: nowPrice })}
               </CustomText>
             </LinearGradient>
           </View>

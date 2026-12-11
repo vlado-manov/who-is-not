@@ -10,7 +10,8 @@ import AppImage from "../AppImage";
 import CustomText from "../common/CustomText";
 import { ICharacter } from "../../types/character";
 import { useTranslation } from "react-i18next";
-import { formatPrice } from "../../game/unlocks";
+import { unlockOf } from "../../game/unlocks";
+import { useLocalizedPrice } from "../../hooks/useLocalizedPrice";
 
 type Props = {
   item: ICharacter;
@@ -24,7 +25,8 @@ const toSrc = (img: string | ImageSourcePropType): ImageSourcePropType =>
 
 export default function HeroComponent({ item, size = 120, onPress, disabled }: Props) {
   const { t } = useTranslation();
-  const price = item.discountPrice > 0 ? item.discountPrice : item.price;
+  const euros = item.discountPrice > 0 ? item.discountPrice : item.price;
+  const price = useLocalizedPrice(unlockOf(item).storeProductId, Math.round(euros * 100));
 
   return (
     <Pressable
@@ -72,7 +74,7 @@ export default function HeroComponent({ item, size = 120, onPress, disabled }: P
             style={styles.unlockGradient}
           >
             <CustomText style={styles.unlockText}>
-              {t("store_hero_unlock", { price: formatPrice(Math.round(price * 100)) })}
+              {t("store_hero_unlock", { price })}
             </CustomText>
           </LinearGradient>
         </Pressable>

@@ -17,6 +17,8 @@ type DemoUnlocksState = {
   add: (ids: string[], opts?: { purchased?: boolean }) => void;
   setTier: (tier: PremiumTier, lifetime: boolean) => void;
   clearTier: () => void;
+  /** Forget every demo purchase (dev lab). */
+  resetAll: () => void;
 };
 
 export const useDemoUnlocks = create<DemoUnlocksState>((set) => ({
@@ -35,4 +37,5 @@ export const useDemoUnlocks = create<DemoUnlocksState>((set) => ({
     }),
   setTier: (tier, lifetime) => set({ tier, lifetime }),
   clearTier: () => set({ tier: "NONE", lifetime: false }),
+  resetAll: () => set({ ids: new Set(), purchasedIds: new Set(), tier: "NONE", lifetime: false }),
 }));

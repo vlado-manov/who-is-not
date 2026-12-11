@@ -5,7 +5,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
-import { Image } from "expo-image";
+import { Image, type ImageProps } from "expo-image";
 import { FilterImage } from "react-native-svg/filter-image";
 import type { Filters } from "react-native-svg/filter-image";
 
@@ -45,7 +45,8 @@ export default function PlayerDeathGrayscaleImage({
   if (Platform.OS === "web") {
     return (
       <Image
-        source={source}
+        // RN 0.88 image sources may be readonly arrays; same values for expo-image.
+        source={source as ImageProps["source"]}
         style={[
           StyleSheet.absoluteFill,
           { filter: "grayscale(1) sepia(0.18) hue-rotate(290deg) saturate(1.4)" } as object,

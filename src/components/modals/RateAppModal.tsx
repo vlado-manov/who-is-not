@@ -25,8 +25,8 @@ import AppImage from "../AppImage";
 import CamText from "../cam/CamText";
 import { TIKTOK_ACCENT, TIKTOK_ON_ACCENT } from "../../constants/tiktokTheme";
 
-const STORE_URL_IOS = "itms-apps://itunes.apple.com/app/id6744697505";
-const STORE_URL_ANDROID = "market://details?id=com.vladimirmanov.whoisnot";
+const STORE_URL_IOS = "itms-apps://itunes.apple.com/app/id6841547539";
+const STORE_URL_ANDROID = "market://details?id=com.webtzar.whoisnot";
 
 /** The heroes standing on top of the card: height / width, and how much the card covers. */
 const REVIEW_ART_URI =

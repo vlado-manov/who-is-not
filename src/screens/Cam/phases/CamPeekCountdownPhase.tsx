@@ -8,7 +8,8 @@ type Props = {
   onDone: () => void;
 };
 
-const STEPS = ["1", "2", "3"];
+/** Before the question shows on the phone: counts down, like every other countdown. */
+const STEPS = ["3", "2", "1"];
 
 export default function CamPeekCountdownPhase({ onDone }: Props) {
   return (

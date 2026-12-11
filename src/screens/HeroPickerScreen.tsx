@@ -18,6 +18,7 @@ import {
   Platform,
   StyleSheet,
 } from "react-native";
+import type { ViewInstance } from "react-native";
 import {
   SafeAreaView,
   useSafeAreaInsets,
@@ -36,7 +37,7 @@ import {
   CreateGameStackParamList,
   RootStackParamList,
 } from "../navigation/types";
-import { useGameStore } from "../store/useGameStore";
+import { getAnalyticsGameId, useGameStore } from "../store/useGameStore";
 import { StackNavigationProp } from "@react-navigation/stack";
 import HeroPickerLoadingOverlay from "./HeroPicker/HeroPickerLoadingOverlay";
 import GameKeyboard, {
@@ -63,9 +64,6 @@ import FullBleedStack from "../components/FullBleedStack";
 import { useUserSettingsSheet } from "../context/UserSettingsModalContext";
 import { HeroPickerBackdrop } from "./HeroPicker/HeroPickerBackground";
 import Round1TransitionOverlay from "../components/Round1TransitionOverlay";
-import TutorialOverlay, {
-  getTutorialSteps,
-} from "../components/TutorialOverlay";
 import { useHeroAssets } from "./HeroPicker/hooks/useHeroAssets";
 import { usePassDeviceAssetsReady } from "./HeroPicker/hooks/usePassDeviceAssetsReady";
 import {
@@ -98,10 +96,11 @@ import { ICharacter } from "../types/character";
 import { getApiBaseUrl } from "../api/client";
 import { usePreventBack } from "../hooks/usePreventBack";
 import { preloadVoteMarkImages } from "../api/publicImages";
+import { trackRunStarted } from "../analytics/trackRunStarted";
 import {
-  useTrackGameStartedMutation,
-  useTrackRoundStartedMutation,
-} from "../api/hooks/useAnalyticsMutations";
+  makeRoundId,
+  trackRoundStartedFromStore,
+} from "../analytics/trackRound";
 import { fetchQuestions } from "../api/questions";
 import i18n, { normalizeLanguage } from "../i18n";
 import {
@@ -131,9 +130,10 @@ import { useDemoUnlocks } from "../store/useDemoUnlocks";
 import { baseHeroId, resolvePlayerHero } from "../game/resolvePlayerHero";
 import { isUnlockedFor, unlockOf } from "../game/unlocks";
 import { purchaseItem } from "../services/purchases";
+import { alertPurchaseProblem } from "../hooks/useStorePurchase";
 import OutfitToggle from "./HeroPicker/OutfitToggle";
 import UnlockSheet from "./HeroPicker/UnlockSheet";
-import UnlockCelebration from "./HeroPicker/UnlockCelebration";
+import UnlockCelebration, { type UnlockTarget } from "./HeroPicker/UnlockCelebration";
 import { openStoreOverlay } from "../navigation/openStoreOverlay";
 
 const AnimatedImage = Animated.createAnimatedComponent(Image);
@@ -181,7 +181,12 @@ export default function HeroPickerScreen() {
 
   const [showConfetti, setShowConfetti] = useState(false);
   /** A purchase was just unlocked: the full-screen reveal with this picture. */
-  const [celebration, setCelebration] = useState<{ image: ICharacter["main_image"] } | null>(null);
+  const [celebration, setCelebration] = useState<{
+    image: ICharacter["main_image"];
+    /** Where the hero picture sits on the stage (window coords), for the landing. */
+    target: UnlockTarget | null;
+  } | null>(null);
+  const stageImageRef = useRef<ViewInstance>(null);
   const [showRound1Transition, setShowRound1Transition] = useState(false);
   const [showRound1Content, setShowRound1Content] = useState(false);
   const [waitingRound1Players, setWaitingRound1Players] = useState(false);
@@ -189,7 +194,6 @@ export default function HeroPickerScreen() {
   const [waitingForHeroIntroOthers, setWaitingForHeroIntroOthers] =
     useState(false);
   const heroIntroReadySentRef = useRef(false);
-  const [showRound1Tutorial, setShowRound1Tutorial] = useState(true);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const footerTranslateY = useRef(new Animated.Value(0)).current;
   const skipTranslateY = useRef(new Animated.Value(-50)).current;
@@ -264,11 +268,6 @@ export default function HeroPickerScreen() {
   const setGameQuestions = useGameStore((s) => s.setGameQuestions);
   const startGameSession = useGameStore((s) => s.startGameSession);
   const existingGameId = useGameStore((s) => s.gameId);
-  const playersCount = useGameStore(
-    (s) => s.targetPlayersCount ?? s.players.length,
-  );
-  const trackGameStartedMutation = useTrackGameStartedMutation();
-  const trackRoundStartedMutation = useTrackRoundStartedMutation();
   const setCurrentRoundId = useGameStore((s) => s.setCurrentRoundId);
   const startRound = useGameStore((s) => s.startRound);
   const players = useGameStore((s) => s.players);
@@ -278,7 +277,27 @@ export default function HeroPickerScreen() {
   const userUnlockedCharacterIds = useAuthStore(
     (s) => s.user.unlockedCharacterIds ?? [],
   );
-  const shouldTrackLifecycle = mode !== "ONLINE" || onlineIsHost;
+  /** CHARACTER_SELECTED for this device's own pick (queued, sync). */
+  const trackPick = useCallback(
+    (hero: ICharacter, playerId: string) => {
+      const st = useGameStore.getState();
+      const runId = getAnalyticsGameId(st);
+      if (!runId) return;
+      const takenNow = st.takenCharacters;
+      const pos = takenNow.indexOf(hero.id);
+      trackCharacterSelected({
+        gameId: runId,
+        characterId: hero.id,
+        mode: st.mode,
+        playerId,
+        userId,
+        skinId: chosenSkinIdRef.current,
+        pickOrder: pos >= 0 ? pos + 1 : takenNow.length + 1,
+        premium: hero.premium === true,
+      });
+    },
+    [userId],
+  );
   const orderedHeroIdsRef = useRef<string[] | null>(null);
   useEffect(() => {
     return () => {
@@ -784,21 +803,9 @@ export default function HeroPickerScreen() {
           return;
         }
         setGameQuestions(result.questions);
-        const gameIdForTrack = existingGameId ?? startGameSession(mode);
-        if (shouldTrackLifecycle) {
-          try {
-            await trackGameStartedMutation.mutateAsync({
-              gameId: gameIdForTrack,
-              mode,
-              playersCount: Math.max(playersCount || 1, 1),
-              language: i18n.language,
-              userId,
-              packs: packSlugs,
-            });
-          } catch (e) {
-            console.warn("track GAME_STARTED failed", e);
-          }
-        }
+        if (!existingGameId) startGameSession(mode);
+        // Queued (sync), host / local only. Content language = what was fetched.
+        trackRunStarted({ contentLanguage: lang, packs: packSlugs });
       } catch (e) {
         console.warn("fetchQuestions failed", e);
         Alert.alert("Error", "Could not load questions. Try again.");
@@ -812,81 +819,31 @@ export default function HeroPickerScreen() {
     existingGameId,
     startGameSession,
     mode,
-    shouldTrackLifecycle,
-    playersCount,
     userId,
-    trackGameStartedMutation,
   ]);
 
   const enterRound1GameLocal = useCallback(async () => {
     if (!players?.length) return;
-    const roundId = `${gameId ?? "game_local"}_round_1`;
-    setCurrentRoundId(roundId);
-    if (gameId && shouldTrackLifecycle) {
-      try {
-        await trackRoundStartedMutation.mutateAsync({
-          gameId,
-          roundId,
-          mode,
-          roundIndex: 1,
-          userId,
-        });
-      } catch (e) {
-        console.warn("track ROUND_STARTED failed", e);
-      }
-    }
+    setCurrentRoundId(makeRoundId(1));
     startRound();
+    trackRoundStartedFromStore(1);
     navigation.navigate("Game", {
       screen: "PassDeviceGameplay",
       params: { playerIndex: 0 },
     } as never);
-  }, [
-    players?.length,
-    gameId,
-    mode,
-    shouldTrackLifecycle,
-    userId,
-    setCurrentRoundId,
-    startRound,
-    navigation,
-    trackRoundStartedMutation,
-  ]);
+  }, [players?.length, setCurrentRoundId, startRound, navigation]);
 
   const enterRound1GameOnline = useCallback(async () => {
     if (!players?.length) return;
-    const roundId = `${gameId ?? "game_local"}_round_1`;
-    setCurrentRoundId(roundId);
-    if (gameId && shouldTrackLifecycle) {
-      try {
-        await trackRoundStartedMutation.mutateAsync({
-          gameId,
-          roundId,
-          mode,
-          roundIndex: 1,
-          userId,
-        });
-      } catch (e) {
-        console.warn("track ROUND_STARTED failed", e);
-      }
-    }
+    setCurrentRoundId(makeRoundId(1));
     startRound();
+    trackRoundStartedFromStore(1);
     const idx = getOnlinePlayerIndex(players, onlinePlayerId);
     navigation.navigate("Game", {
       screen: "Question",
       params: { playerIndex: idx },
     } as never);
-  }, [
-    players,
-    onlinePlayerId,
-    gameId,
-    mode,
-    shouldTrackLifecycle,
-    userId,
-    setCurrentRoundId,
-    startRound,
-    navigation,
-    trackRoundStartedMutation,
-  ]);
+  }, [players, onlinePlayerId, setCurrentRoundId, startRound, navigation]);
 
   useMultiplayerPhaseGate({
     enabled: mode === "ONLINE" && waitingRound1Players,
@@ -908,7 +865,6 @@ export default function HeroPickerScreen() {
     await enterRound1GameLocal();
   };
 
-  const round1TutorialSteps = useMemo(() => getTutorialSteps(t), [t]);
   const firstPlayerName = players?.[0]?.name;
   const onRound1TransitionDone = useCallback(() => {
     setShowRound1Transition(false);
@@ -1045,17 +1001,7 @@ export default function HeroPickerScreen() {
       setIsNaming(false);
       setClaimSubmitting(false);
       setIsNameInputFocused(false);
-      if (gameId) {
-        void trackCharacterSelected({
-          gameId,
-          characterId: hero.id,
-          mode,
-          playerId: onlinePlayerId ?? "",
-          userId,
-        }).catch((e) => {
-          console.warn("track CHARACTER_SELECTED failed", e);
-        });
-      }
+      trackPick(hero, onlinePlayerId ?? "");
       const look = lookOf(hero);
       const selectedQuotes = look.quotes_selected?.length
         ? look.quotes_selected
@@ -1065,7 +1011,7 @@ export default function HeroPickerScreen() {
       quoteModeRef.current = "final";
       runCoordinatedSequenceRef.current(q);
     };
-  }, [gameId, mode, userId, t, onlinePlayerId]);
+  }, [trackPick, t, onlinePlayerId]);
 
   useEffect(() => {
     if (mode !== "ONLINE" || !onlineWsToken) return;
@@ -1229,17 +1175,7 @@ export default function HeroPickerScreen() {
     });
 
     assignCharacter(id, lockedHero!.id, chosenSkinIdRef.current);
-    if (gameId) {
-      void trackCharacterSelected({
-        gameId,
-        characterId: lockedHero!.id,
-        mode,
-        playerId: id,
-        userId,
-      }).catch((e) => {
-        console.warn("track CHARACTER_SELECTED failed", e);
-      });
-    }
+    trackPick(lockedHero!, id);
 
     setIsNameInputFocused(false);
     const lockedLook = lookOf(lockedHero!);
@@ -1352,15 +1288,23 @@ export default function HeroPickerScreen() {
         productId: info.productId,
         storeProductId: info.storeProductId,
       },
-      userId,
     );
     if (!outcome.success) {
-      Alert.alert(t("required_alert_title"), outcome.error ?? t("lock_purchase_failed"));
+      alertPurchaseProblem(outcome, t);
       return false;
     }
     setUnlockSheetOpen(false);
-    // The screen dims, the padlock opens over the hero, the light bursts out.
-    setCelebration({ image: shownHero.main_image });
+    // The screen dims, the padlock opens over the hero, the light bursts out,
+    // then the hero flies back onto the stage.
+    const image = shownHero.main_image;
+    const node = stageImageRef.current;
+    if (!node) {
+      setCelebration({ image, target: null });
+      return true;
+    }
+    node.measureInWindow((x, y, w, h) => {
+      setCelebration({ image, target: w > 0 && h > 0 ? { x, y, w, h } : null });
+    });
     return true;
   };
 
@@ -1404,12 +1348,6 @@ export default function HeroPickerScreen() {
         >
           {showRound1Content ? (
             <>
-              <TutorialOverlay
-                visible={showRound1Tutorial}
-                onSkipAll={() => setShowRound1Tutorial(false)}
-                onDoneAll={() => setShowRound1Tutorial(false)}
-                steps={round1TutorialSteps}
-              />
               <View className="flex-1 justify-center relative">
                 <View style={isTablet ? { maxWidth: 560, alignSelf: "center", width: "100%" } : undefined}>
                   <CustomText variant="h2" sizeDelta={4} className="text-center mb-2" shadow style={{ fontFamily: "Tektur-ExtraBold" }}>
@@ -1464,11 +1402,19 @@ export default function HeroPickerScreen() {
               {celebration && (
                 <UnlockCelebration
                   image={celebration.image}
+                  target={celebration.target}
                   onOpen={() => {
                     setShowConfetti(true);
                     setTimeout(() => setShowConfetti(false), 1800);
                   }}
-                  onDone={() => setCelebration(null)}
+                  onDone={() => {
+                    setCelebration(null);
+                    // The hero has landed on the stage: a small settle.
+                    Animated.sequence([
+                      Animated.timing(heroScale, { toValue: 1.05, duration: 110, useNativeDriver: true }),
+                      Animated.spring(heroScale, { toValue: 1, speed: 16, bounciness: 10, useNativeDriver: true }),
+                    ]).start();
+                  }}
                 />
               )}
               {showConfetti && (
@@ -1622,6 +1568,8 @@ export default function HeroPickerScreen() {
                     key={displayHero.id}
                     hero={shownHero}
                     heroScale={heroScale}
+                    imageRef={stageImageRef}
+                    imageHidden={!!celebration}
                     opacity={opacity}
                     translateX={translateX}
                     selected={selected || isNaming}

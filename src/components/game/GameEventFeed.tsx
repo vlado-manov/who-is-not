@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { type FeedEvent } from "../../hooks/useGameEventFeed";
+import type { ScrollViewInstance } from "react-native";
 
 type Props = {
   events: FeedEvent[];
@@ -8,7 +9,7 @@ type Props = {
 };
 
 export default function GameEventFeed({ events, bottomOffset = 0 }: Props) {
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   useEffect(() => {
     if (events.length > 0) {

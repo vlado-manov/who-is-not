@@ -12,8 +12,11 @@ import ConfettiRain from "./ConfettiRain";
 import PurchaseFireworks from "./PurchaseFireworks";
 import { TT } from "../../constants/tiktokTheme";
 import AudioManager from "../../utils/audioManager";
+import { PLAYER_LIMITS } from "../../game/playerLimits";
 
 type Props = {
+  /** Which membership was bought: Maniac lists its own perks. */
+  tier?: "PREMIUM" | "EXPERT";
   onContinue: () => void;
 };
 
@@ -23,20 +26,28 @@ const GOLD_SOLID = "#FFC53D";
 const FANFARE_MS = 450;
 const BENEFIT_STAGGER_MS = 140;
 
-/** What Premium gives, in the order it is listed (existing store texts). */
-const BENEFIT_KEYS = [
-  "store_premium_no_ads",
-  "store_premium_custom_packs",
-  "store_premium_custom_refill",
-  "store_premium_cam_questions",
-] as const;
+/** What each membership gives, in the order it is listed (existing store texts). */
+const BENEFITS = {
+  PREMIUM: [
+    { key: "store_premium_custom_packs" },
+    { key: "store_premium_cam_questions" },
+    { key: "store_premium_no_ads" },
+  ],
+  EXPERT: [
+    { key: "store_expert_heroes" },
+    { key: "store_expert_online", count: PLAYER_LIMITS.online.maniac },
+    { key: "store_expert_everything" },
+  ],
+} as const;
+const BENEFIT_COUNT = 3;
 
 /**
  * Confirmation after buying Premium: a gold badge springing in with a light
  * sweeping across it, fireworks and a light fall of confetti behind, then the
  * headline and the list of what is now unlocked, ticked off one by one.
  */
-export default function PremiumSuccessComponent({ onContinue }: Props) {
+export default function PremiumSuccessComponent({ tier = "PREMIUM", onContinue }: Props) {
+  const expert = tier === "EXPERT";
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const backdrop = useRef(new Animated.Value(0)).current;
@@ -44,7 +55,7 @@ export default function PremiumSuccessComponent({ onContinue }: Props) {
   const shine = useRef(new Animated.Value(0)).current;
   const halo = useRef(new Animated.Value(0)).current;
   const texts = useRef(new Animated.Value(0)).current;
-  const benefits = useRef(BENEFIT_KEYS.map(() => new Animated.Value(0))).current;
+  const benefits = useRef(Array.from({ length: BENEFIT_COUNT }, () => new Animated.Value(0))).current;
   const footer = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -173,7 +184,7 @@ export default function PremiumSuccessComponent({ onContinue }: Props) {
               end={{ x: 0.9, y: 1 }}
               style={StyleSheet.absoluteFill}
             />
-            <Ionicons name="star" size={76} color="#FFFFFF" />
+            <Ionicons name={expert ? "diamond" : "star"} size={76} color="#FFFFFF" />
             <Animated.View
               pointerEvents="none"
               style={[
@@ -196,21 +207,21 @@ export default function PremiumSuccessComponent({ onContinue }: Props) {
 
         <Animated.View style={[styles.texts, riseStyle(texts)]}>
           <CamText variant="subtitle" center color={GOLD_SOLID} style={styles.eyebrow}>
-            {t("premium_title")}
+            {expert ? t("store_expert_title") : t("premium_title")}
           </CamText>
           <CamText variant="question" center style={styles.title}>
-            {t("store_success_premium_title")}
+            {expert ? t("store_success_expert_title") : t("store_success_premium_title")}
           </CamText>
         </Animated.View>
 
         <View style={styles.benefits}>
-          {BENEFIT_KEYS.map((key, i) => (
-            <Animated.View key={key} style={[styles.benefit, riseStyle(benefits[i])]}>
+          {BENEFITS[tier].map((b, i) => (
+            <Animated.View key={b.key} style={[styles.benefit, riseStyle(benefits[i])]}>
               <View style={styles.tick}>
                 <Ionicons name="checkmark" size={14} color={TT.onLight} />
               </View>
               <CamText variant="body" style={styles.benefitText}>
-                {t(key)}
+                {t(b.key, "count" in b ? { count: b.count } : undefined)}
               </CamText>
             </Animated.View>
           ))}

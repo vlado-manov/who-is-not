@@ -7,6 +7,7 @@ import {
   PanResponderInstance,
   StyleSheet,
 } from "react-native";
+import type { ViewInstance } from "react-native";
 import { Image } from "expo-image";
 import AppImage from "../../components/AppImage";
 import LockBadge from "./LockBadge";
@@ -47,6 +48,10 @@ type Props = {
   showArrows?: boolean;
   /** The outfit button: sits 10 pt above the padlock badge's spot, moving with the hero. */
   outfitButton?: React.ReactNode;
+  /** The hero picture's box, measured by the unlock celebration so it can land on it. */
+  imageRef?: React.Ref<ViewInstance>;
+  /** Hide the picture while the unlock celebration shows it big (it lands back here). */
+  imageHidden?: boolean;
 };
 
 export function HeroStage({
@@ -65,6 +70,8 @@ export function HeroStage({
   heroScale,
   showArrows = true,
   outfitButton,
+  imageRef,
+  imageHidden = false,
 }: Props) {
   const isLocked = !hero.unlocked;
 
@@ -150,9 +157,11 @@ export function HeroStage({
       >
         {/* BASE IMAGE — scales away when secondary is shown */}
         <Animated.View
+          ref={imageRef as any}
           style={[
             styles.heroImage,
             { transform: [{ scale: mainImgScale }] },
+            imageHidden && { opacity: 0 },
           ]}
           pointerEvents="none"
         >
@@ -192,7 +201,7 @@ export function HeroStage({
         {/* Locked: the hero shows as a dark silhouette with a light sweeping
             across it, and a padlock badge in the corner (progress ring for
             "earn it" locks, price for "buy" locks). */}
-        {isLocked && (
+        {isLocked && !imageHidden && (
           <>
             <AppImage
               key={`hero-locked-${hero.id}-${hero.main_image ? "m" : ""}`}

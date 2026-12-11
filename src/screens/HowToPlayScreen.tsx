@@ -29,6 +29,7 @@ import { useTranslation } from "react-i18next";
 import { OnboardingStackParamList, type RulesMode } from "../navigation/types";
 import { StackNavigationProp } from "@react-navigation/stack";
 import { htp_images } from "../../assets/images";
+import type { ScrollViewInstance } from "react-native";
 
 type Nav = StackNavigationProp<OnboardingStackParamList, "Rules">;
 
@@ -420,7 +421,7 @@ const HowToPlayScreen = () => {
   const mode = route.params?.mode;
   const steps = React.useMemo(() => getHtpSteps(t, mode), [t, mode]);
   const [index, setIndex] = useState(0);
-  const pagerRef = useRef<ScrollView>(null);
+  const pagerRef = useRef<ScrollViewInstance>(null);
   const pageWidth = Math.min(windowWidth, HTP.maxWidth);
   const imageHeight = Math.min(260, Math.max(150, windowHeight * 0.3));
   const isLast = index === steps.length - 1;

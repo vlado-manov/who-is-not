@@ -5,7 +5,7 @@ import { Canvas, Circle, Path, Skia } from "@shopify/react-native-skia";
 import { Ionicons } from "@expo/vector-icons";
 
 import type { IUnlockInfo } from "../../types/character";
-import { formatPrice } from "../../game/unlocks";
+import { useLocalizedPrice } from "../../hooks/useLocalizedPrice";
 
 const SIZE = 58;
 const RING = 4;
@@ -39,17 +39,15 @@ export default function LockBadge({ unlock, showPrice = true }: Props) {
   const action = unlock.action;
   const share = action ? Math.min(1, action.progress / Math.max(1, action.target)) : 0;
   const arc = useMemo(() => {
-    const path = Skia.Path.Make();
     const r = SIZE / 2 - RING / 2;
-    path.addArc(
-      { x: RING / 2, y: RING / 2, width: r * 2, height: r * 2 },
-      -90,
-      360 * share,
-    );
-    return path;
+    // Skia 2.14+: paths are built with a PathBuilder, then frozen.
+    return Skia.PathBuilder.Make()
+      .addArc({ x: RING / 2, y: RING / 2, width: r * 2, height: r * 2 }, -90, 360 * share)
+      .build();
   }, [share]);
   const sold = unlock.mode === "BUY" || unlock.mode === "BUY_OR_ACTION";
-  const price = unlock.discountPrice ?? unlock.price;
+  const cents = unlock.discountPrice ?? unlock.price;
+  const price = useLocalizedPrice(unlock.storeProductId, cents);
 
   return (
     <View pointerEvents="none" style={styles.root}>
@@ -87,9 +85,9 @@ export default function LockBadge({ unlock, showPrice = true }: Props) {
       {action ? (
         <Text style={styles.label}>{`${action.progress}/${action.target}`}</Text>
       ) : null}
-      {sold && showPrice && price ? (
+      {sold && showPrice && cents ? (
         <View style={styles.priceChip}>
-          <Text style={styles.priceText}>{formatPrice(price)}</Text>
+          <Text style={styles.priceText}>{price}</Text>
         </View>
       ) : null}
     </View>

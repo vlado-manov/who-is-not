@@ -25,6 +25,7 @@ import { UiStyleProvider } from "../context/UiStyleContext";
 import { TT } from "../constants/tiktokTheme";
 import AudioManager from "../utils/audioManager";
 import ManageSubscriptionCard from "../components/premium/ManageSubscriptionCard";
+import type { ScrollViewInstance } from "react-native";
 
 type Nav = StackNavigationProp<OnboardingStackParamList, "Support">;
 
@@ -56,7 +57,7 @@ export default function SupportScreen() {
   const [contactEmail, setContactEmail] = useState(user.email ?? "");
   const [message, setMessage] = useState("");
 
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const fieldY = useRef({ email: 0, message: 0 });
   // Brings the field being typed in to the top of the visible area, above the keyboard.
   const revealField = (field: "email" | "message") =>

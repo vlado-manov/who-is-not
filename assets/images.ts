@@ -17,7 +17,6 @@ export const images = {
   ),
   loader: g("c8f07632-e624-4445-a78d-967fe0b5570e", "loader"),
   googleIcon: g("dbd21784-b5c1-4e80-b440-531ce451635c", "googleIcon"),
-  webtzarLogo: g("6692a4ad-7c22-49ec-bc60-af99788a1ea0", "webtzar-logo"),
 };
 
 export const game_images = {

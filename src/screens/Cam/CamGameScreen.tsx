@@ -29,7 +29,9 @@ import CamPhotoComposer, {
 } from "../../components/cam/CamPhotoComposer";
 import CamPhotoZoom from "../../components/cam/CamPhotoZoom";
 import CamRecordButton from "../../components/cam/CamRecordButton";
-import CamRosterGrid from "../../components/cam/CamRosterGrid";
+import CamRosterGrid, { camCardPhotoRect, camLightTone } from "../../components/cam/CamRosterGrid";
+import CamRosterBackdrop from "../../components/cam/CamRosterBackdrop";
+import CamText from "../../components/cam/CamText";
 import CamSettingsSheet from "../../components/cam/CamSettingsSheet";
 import FullBleedStack from "../../components/FullBleedStack";
 import { usePreventBack } from "../../hooks/usePreventBack";
@@ -50,7 +52,7 @@ import type {
   CamPlayer,
   CamRect,
 } from "./cam.types";
-import { computeCamGridLayout } from "./camGridLayout";
+import { computeCamSquareLayout } from "./camGridLayout";
 import { buildCamLivesCards } from "./camLivesCards";
 import { getCamPhotoRects } from "./camPhotoRects";
 import { useCamGame } from "./useCamGame";
@@ -264,12 +266,15 @@ const CamGameScreen = () => {
       : getCamBarHeight(1, false, insets.bottom);
   const gridLayout = useMemo(
     () =>
-      computeCamGridLayout(
-        state.playerCount,
-        frame.width,
-        frame.height - barHeight,
-      ),
-    [state.playerCount, frame, barHeight],
+      computeCamSquareLayout(state.playerCount, frame.width, frame.height - barHeight, {
+        // The cards start under the "Players" heading and keep space around them.
+        top: insets.top + CAM_LAYOUT.cardTopBelowExit,
+        side: CAM_LAYOUT.cardSide,
+        bottom: CAM_LAYOUT.cardBottom,
+        gap: CAM_LAYOUT.cardGap,
+        label: CAM_LAYOUT.cardNameHeight,
+      }),
+    [state.playerCount, frame, barHeight, insets.top],
   );
   const rects = getCamPhotoRects(frame, insets.bottom);
   const gridVisible = CAM_GRID_PHASES.has(phase.kind);
@@ -290,8 +295,9 @@ const CamGameScreen = () => {
 
   const flyingSelfie =
     phase.kind === "selfieFly" ? players[phase.index] : undefined;
-  const flyingTo =
-    phase.kind === "selfieFly" ? gridLayout.cells[phase.index] : undefined;
+  // The selfie lands on the photo inside its card.
+  const flyingCell = phase.kind === "selfieFly" ? gridLayout.cells[phase.index] : undefined;
+  const flyingTo = flyingCell ? camCardPhotoRect(flyingCell) : undefined;
   // The round photo rests bottom-right once taken: with the question, and
   // again with the "did you get it right" prompt.
   const keepsakeUri =
@@ -340,6 +346,21 @@ const CamGameScreen = () => {
 
       {gridVisible && (
         <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+          <CamRosterBackdrop />
+          <View pointerEvents="none" style={[styles.rosterHeading, { top: insets.top + CAM_LAYOUT.exitTop }]}>
+            {/* Like the profile's nav bar title, with the count under it. */}
+            <CamText variant="body" center numberOfLines={1}>
+              {t("cam_roster_title")}
+            </CamText>
+            <CamText variant="subtitle" center numberOfLines={1} style={styles.rosterCount}>
+              {phase.kind === "selfieFly" || phase.kind === "roster"
+                ? t("cam_roster_count", { count: state.playerCount })
+                : t("cam_roster_alive", {
+                    alive: players.filter((p) => (state.lives[p.id] ?? 1) > 0).length,
+                    total: players.length,
+                  })}
+            </CamText>
+          </View>
           <CamRosterGrid
             players={players}
             layout={gridLayout}
@@ -359,7 +380,8 @@ const CamGameScreen = () => {
               gridInteractive
                 ? (index) => {
                     const uri = players[index]?.photoUri;
-                    const from = gridLayout.cells[index];
+                    const cell = gridLayout.cells[index];
+                    const from = cell ? camCardPhotoRect(cell) : undefined;
                     if (uri && from) setZoom({ uri, from });
                   }
                 : undefined
@@ -375,15 +397,10 @@ const CamGameScreen = () => {
           from={rects.fullFrame}
           to={flyingTo}
           durationMs={CAM_TIMING.selfieToSlotMs}
-          ribbon={{
-            name: flyingSelfie.name,
-            color: flyingSelfie.color,
-            topInset: flyingTo.y === 0 ? insets.top : 0,
-          }}
           border={{
-            color: flyingSelfie.color,
-            width: CAM_LAYOUT.cellBorderWidth,
-            radius: 0,
+            color: camLightTone(flyingSelfie.color),
+            width: CAM_LAYOUT.cardBorderWidth,
+            radius: CAM_LAYOUT.cardRadius,
           }}
         />
       )}
@@ -474,11 +491,8 @@ const CamGameScreen = () => {
         style={[
           styles.absolute,
           {
-            // Below the name ribbons while the roster grid is on screen.
-            top:
-              insets.top +
-              CAM_LAYOUT.exitTop +
-              (gridVisible ? CAM_LAYOUT.ribbonHeight : 0),
+            // The player cards start under this row, so it never moves.
+            top: insets.top + CAM_LAYOUT.exitTop,
             left: CAM_LAYOUT.exitLeft,
           },
         ]}
@@ -563,6 +577,15 @@ const CamGameScreen = () => {
 export default CamGameScreen;
 
 const styles = StyleSheet.create({
+  // Centred on the exit button's row: the title, and how many play.
+  rosterHeading: {
+    position: "absolute",
+    left: 72,
+    right: 72,
+    alignItems: "center",
+    paddingTop: 8,
+  },
+  rosterCount: { fontSize: 13, lineHeight: 17 },
   root: {
     flex: 1,
     backgroundColor: "#0a0a0a",

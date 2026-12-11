@@ -7,14 +7,9 @@
     "icon": "./assets/images/icon.png",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
-    "splash": {
-      "image": "./assets/images/icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
-    },
     "ios": {
       "supportsTablet": true,
+      "bundleIdentifier": "com.webtzar.whoisnot",
       "requireFullScreen": true,
       "infoPlist": {
         "UISupportedInterfaceOrientations": [
@@ -32,8 +27,7 @@
         "foregroundImage": "./assets/images/icon.png",
         "backgroundColor": "#ffffff"
       },
-      "edgeToEdgeEnabled": true,
-      "package": "com.vladimirmanov.whoisnot",
+      "package": "com.webtzar.whoisnot",
       "softwareKeyboardLayoutMode": "resize",
       "blockedPermissions": [
         "android.permission.READ_MEDIA_IMAGES",
@@ -78,7 +72,21 @@
           "granularPermissions": []
         }
       ],
-      "./plugins/withCamScreenRecorder"
+      "./plugins/withCamScreenRecorder",
+      "expo-audio",
+      "expo-sharing",
+      "expo-video",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/icon.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#ffffff",
+          "imageWidth": 200
+        }
+      ],
+      "expo-iap"
     ],
     "locales": {
       "en": "./locales/ios/en.json",

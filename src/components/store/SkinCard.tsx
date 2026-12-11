@@ -5,14 +5,14 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useTranslation } from "react-i18next";
 
 import AppImage from "../AppImage";
-import { formatPrice, unlockOf } from "../../game/unlocks";
+import { unlockOf } from "../../game/unlocks";
+import { SKIN_FALLBACK_CENTS } from "../../services/iapConstants";
+import { useLocalizedPrice } from "../../hooks/useLocalizedPrice";
 import type { ICharacter } from "../../types/character";
 import AudioManager from "../../utils/audioManager";
 
 export const SKIN_CARD_WIDTH = 168;
 const CARD_HEIGHT = 236;
-/** €1.49 when the backend sends no price. */
-const SKIN_FALLBACK_PRICE = 149;
 
 type Props = {
   skin: ICharacter;
@@ -29,14 +29,17 @@ export default function SkinCard({ skin, hero, onBuy }: Props) {
   const { t } = useTranslation();
   const scale = useRef(new Animated.Value(1)).current;
   const unlock = unlockOf(skin);
-  const price = unlock.discountPrice ?? unlock.price ?? SKIN_FALLBACK_PRICE;
+  const price = useLocalizedPrice(
+    unlock.storeProductId,
+    unlock.discountPrice ?? unlock.price ?? SKIN_FALLBACK_CENTS,
+  );
   const to = (v: number) =>
     Animated.spring(scale, { toValue: v, speed: 30, bounciness: 8, useNativeDriver: true }).start();
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${skin.name}, ${hero.name}, ${formatPrice(price)}`}
+      accessibilityLabel={`${skin.name}, ${hero.name}, ${price}`}
       onPressIn={() => to(0.95)}
       onPressOut={() => to(1)}
       onPress={() => {
@@ -72,7 +75,7 @@ export default function SkinCard({ skin, hero, onBuy }: Props) {
             {hero.name}
           </Text>
           <View style={styles.price}>
-            <Text style={styles.priceText}>{formatPrice(price)}</Text>
+            <Text style={styles.priceText}>{price}</Text>
           </View>
         </View>
       </Animated.View>

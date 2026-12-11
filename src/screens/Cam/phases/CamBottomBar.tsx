@@ -3,7 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import CamText from "../../../components/cam/CamText";
-import { CAM_CAPTION_BG, CAM_LAYOUT } from "../cam.constants";
+import { CAM_LAYOUT } from "../cam.constants";
 
 type Props = {
   /** One line above the buttons (e.g. the winner). */
@@ -13,8 +13,9 @@ type Props = {
 };
 
 /**
- * Solid bar at the bottom of the roster grid. Its height is fixed by the number
- * of rows so the grid can end exactly at its top edge and stay fully visible.
+ * The buttons under the player cards, standing straight on the background (no
+ * bar of their own). Its height is fixed by the number of rows so the cards
+ * end exactly above it and stay fully visible.
  */
 export default function CamBottomBar({ headline, children }: Props) {
   const insets = useSafeAreaInsets();
@@ -61,7 +62,6 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   bar: {
-    backgroundColor: CAM_CAPTION_BG,
     paddingTop: CAM_LAYOUT.barPaddingTop,
     paddingHorizontal: 16,
     gap: CAM_LAYOUT.barRowGap,

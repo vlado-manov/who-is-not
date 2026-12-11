@@ -1,6 +1,9 @@
 export interface IBundle {
   id: string;
+  /** Backend product id. */
   productId: string;
+  /** App Store / Google Play product id. */
+  storeProductId: string;
   title: string;
   slug: string;
   summary: string;

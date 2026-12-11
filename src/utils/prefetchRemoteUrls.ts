@@ -8,7 +8,6 @@ const BASE_URL =
 /** Remote URLs used in game/question screens - prefetch before showing app. */
 export const REMOTE_GAME_URLS: string[] = [
   // images (CDN)
-  "https://pub-ec31b9c7bbbc404ebb58e9011a72c729.r2.dev/images/gallery/6692a4ad-7c22-49ec-bc60-af99788a1ea0-webtzar-logo.webp",
   "https://pub-ec31b9c7bbbc404ebb58e9011a72c729.r2.dev/images/gallery/c8f07632-e624-4445-a78d-967fe0b5570e-loader.webp",
   "https://pub-ec31b9c7bbbc404ebb58e9011a72c729.r2.dev/images/gallery/dbd21784-b5c1-4e80-b440-531ce451635c-googleIcon.webp",
   // game_images (CDN)
@@ -95,7 +94,7 @@ export const REMOTE_GAME_URLS: string[] = [
   `${BASE_URL}/0c8a6d4b-e9c5-4039-9b08-148d1fc768d6-dubaitest6.webp`,
   `${BASE_URL}/58a3687b-f3a4-4eeb-a3b7-552d8bd2390c-dubaitest7.webp`,
   `${BASE_URL}/350cd03d-dafc-45b0-b2dc-bb20ff109415-dubaitest8.webp`,
-  // How To Play images (HowToPlayScreen, TutorialOverlay)
+  // How To Play images (HowToPlayScreen)
   `${BASE_URL}/0b704162-590b-4fa7-9f9d-9328e2f5d897-htp03.webp`,
   `${BASE_URL}/678c89c3-7403-4a68-a0ac-0f9e4352a8b7-htp05.webp`,
   `${BASE_URL}/43fc77a1-cb7c-4073-b58d-91c273bd30cf-htp06.webp`,

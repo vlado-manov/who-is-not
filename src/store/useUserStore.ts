@@ -6,7 +6,12 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { IUser } from "../types/user";
 import { AvatarId } from "../../assets/characters";
 import { useHeroesStore } from "./useHeroesStore";
-import { fetchMembership, loginWithEmailPassword, MembershipFields } from "../api/users";
+import {
+  createGuestUser,
+  fetchMembership,
+  loginWithEmailPassword,
+  MembershipFields,
+} from "../api/users";
 import { HEROES } from "../data/heroes";
 
 export type AuthStatus = "guest" | "loggedIn";
@@ -18,8 +23,16 @@ export type Settings = {
   sfxLevel: number;
   /** After any completed game — used so Round tutorial only shows for first-time players. */
   hasCompletedAnyGame?: boolean;
-  /** User dismissed the Round screen tutorial overlay. */
-  hasSeenRoundTutorial?: boolean;
+  /** First-game guide (question → results → vote), kept on this device. */
+  guideSeen?: string[];
+  /** Old device-wide "skip" (before skips were per player): hides the whole guide. */
+  guideSkipped?: boolean;
+  /**
+   * Who pressed "Skip" in the first-game guide: player ids on a shared phone
+   * (only their own moments stop), "*" for this whole phone (online), and
+   * "results" for the shared results moment.
+   */
+  guideSkippedBy?: string[];
 };
 
 const DEFAULT_AVATAR_ID = "silent_vanessa" as AvatarId;
@@ -120,9 +133,20 @@ type AuthStore = {
   patchUser: (
     patch: Partial<IUser> | ((prev: IUser) => Partial<IUser>),
   ) => void;
-  /** Re-reads membership and bought heroes from the backend (signed-in users). */
+  /** Re-reads membership and bought heroes from the backend (users it knows). */
   refreshEntitlements: () => Promise<void>;
+  /**
+   * The token store purchases are tied to. A device guest is put on the
+   * backend first; a signed-in session from before tokens existed gets null
+   * (signing in again returns it).
+   */
+  ensureStoreAccountToken: () => Promise<string | null>;
 };
+
+/** Known to the backend: signed in, or a guest that was registered for a purchase. */
+function isBackendUser(user: IUser): boolean {
+  return !!user.id && (!user.isGuest || !!user.storeAccountToken);
+}
 
 /** The membership part of a backend user response, as stored on the user. */
 function membershipOf(res: MembershipFields): Partial<IUser> {
@@ -143,7 +167,9 @@ const DEFAULT_SETTINGS: Settings = {
   musicLevel: 0.7,
   sfxLevel: 0.8,
   hasCompletedAnyGame: false,
-  hasSeenRoundTutorial: false,
+  guideSeen: [],
+  guideSkipped: false,
+  guideSkippedBy: [],
 };
 
 export const useAuthStore = create<AuthStore>()(
@@ -175,6 +201,7 @@ export const useAuthStore = create<AuthStore>()(
             lang: (res.lang as "bg" | "en" | "fr" | "es" | undefined) ?? "en",
             purchasedProductIds: res.purchasedProductIds ?? [],
             unlockedCharacterIds: res.unlockedCharacterIds ?? [],
+            storeAccountToken: res.storeAccountToken,
             lastLoggedIn: Number.isFinite(lastLoggedIn)
               ? lastLoggedIn
               : nowTs(),
@@ -198,7 +225,7 @@ export const useAuthStore = create<AuthStore>()(
       },
       refreshEntitlements: async () => {
         const { user } = get();
-        if (user.isGuest || !user.id) return;
+        if (!isBackendUser(user)) return;
         try {
           const res = await fetchMembership(user.id);
           // The user may have signed out meanwhile.
@@ -206,6 +233,23 @@ export const useAuthStore = create<AuthStore>()(
           set({ user: { ...get().user, ...membershipOf(res) } });
         } catch {
           // Offline or not on the backend: keep what we have.
+        }
+      },
+      ensureStoreAccountToken: async () => {
+        const { user } = get();
+        if (user.storeAccountToken) return user.storeAccountToken;
+        if (!user.isGuest || !user.id) return null;
+        try {
+          const created = await createGuestUser({
+            id: user.id,
+            name: user.name,
+            lang: user.lang,
+          });
+          if (get().user.id !== user.id || !created.storeAccountToken) return null;
+          set({ user: { ...get().user, storeAccountToken: created.storeAccountToken } });
+          return created.storeAccountToken;
+        } catch {
+          return null;
         }
       },
     }),

@@ -1,5 +1,5 @@
 // src/screens/HeroPicker/UnlockCelebration.tsx
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Easing,
@@ -8,15 +8,22 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
+import type { ViewInstance } from "react-native";
 import { Canvas, Circle, Group, Path, RadialGradient, Skia, vec } from "@shopify/react-native-skia";
 
 import AppImage from "../../components/AppImage";
 import AudioManager from "../../utils/audioManager";
 import UnlockReveal from "./UnlockReveal";
 
+/** A box in window coordinates. */
+export type UnlockTarget = { x: number; y: number; w: number; h: number };
+
 type Props = {
   /** The hero (or outfit) picture that was unlocked. */
   image: ImageSourcePropType;
+  /** Where the picture sits on the picker's stage: the hero flies back onto it.
+   *  Without it the layer just fades. */
+  target?: UnlockTarget | null;
   /** The padlock has opened: start the confetti. */
   onOpen: () => void;
   /** Everything has faded; remove the layer. */
@@ -25,8 +32,10 @@ type Props = {
 
 const SILHOUETTE = "#1C1430";
 const RAYS = 18;
-/** How long the coloured hero stays in the light before the layer fades. */
-const HOLD_MS = 1500;
+/** How long the coloured hero stays in the light before it heads back. */
+const HOLD_MS = 1100;
+/** The flight back onto the stage while the dim and the light fade away. */
+const LAND_MS = 620;
 
 /**
  * Buying a hero or outfit in the hero picker: the screen dims, the hero
@@ -34,10 +43,19 @@ const HOLD_MS = 1500;
  * blue-violet sunburst with a glowing core and sparkles bursts out behind the
  * hero while it takes its colour. Then the layer fades away.
  */
-export default function UnlockCelebration({ image, onOpen, onDone }: Props) {
+export default function UnlockCelebration({ image, target, onOpen, onDone }: Props) {
   const { width, height } = useWindowDimensions();
   const heroSize = Math.min(width * 0.78, 360);
   const burst = Math.max(width, height) * 1.15;
+
+  // With a target, the big picture has the stage box's shape, only k times
+  // larger, so landing is a plain translate + scale that ends pixel-exact.
+  const k = target ? Math.min((width * 0.86) / target.w, (height * 0.62) / target.h) : 1;
+  const boxW = target ? target.w * k : heroSize;
+  const boxH = target ? target.h * k : heroSize;
+  const rootRef = useRef<ViewInstance>(null);
+  const [flight, setFlight] = useState({ dx: 0, dy: 0 });
+  const land = useRef(new Animated.Value(0)).current;
 
   const dim = useRef(new Animated.Value(0)).current;
   const heroIn = useRef(new Animated.Value(0)).current;
@@ -73,10 +91,23 @@ export default function UnlockCelebration({ image, onOpen, onDone }: Props) {
       ]),
       Animated.sequence([
         Animated.delay(HOLD_MS),
-        Animated.timing(out, { toValue: 1, duration: 380, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+        target
+          ? Animated.timing(land, { toValue: 1, duration: LAND_MS, easing: Easing.inOut(Easing.cubic), useNativeDriver: true })
+          : Animated.timing(out, { toValue: 1, duration: 380, easing: Easing.in(Easing.quad), useNativeDriver: true }),
       ]),
     ]).start(() => doneRef.current());
   };
+
+  // From the centre of this layer to the centre of the stage picture.
+  useEffect(() => {
+    if (!target) return;
+    rootRef.current?.measureInWindow((ox, oy) => {
+      setFlight({
+        dx: target.x + target.w / 2 - (ox + width / 2),
+        dy: target.y + target.h / 2 - (oy + height / 2),
+      });
+    });
+  }, [target, width, height]);
 
   // Sunburst: wedges from the centre, alternating blue and violet, each fading out.
   const wedges = useMemo(() => {
@@ -85,24 +116,30 @@ export default function UnlockCelebration({ image, onOpen, onDone }: Props) {
     const half = Math.PI / RAYS / 2.2;
     return Array.from({ length: RAYS }, (_, i) => {
       const a = (i / RAYS) * Math.PI * 2;
-      const p = Skia.Path.Make();
-      p.moveTo(c, c);
-      p.lineTo(c + Math.cos(a - half) * r, c + Math.sin(a - half) * r);
-      p.lineTo(c + Math.cos(a + half) * r, c + Math.sin(a + half) * r);
-      p.close();
+      const p = Skia.PathBuilder.Make()
+        .moveTo(c, c)
+        .lineTo(c + Math.cos(a - half) * r, c + Math.sin(a - half) * r)
+        .lineTo(c + Math.cos(a + half) * r, c + Math.sin(a + half) * r)
+        .close()
+        .build();
       return { path: p, blue: i % 2 === 0 };
     });
   }, [burst]);
 
   const fadeOut = out.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
+  // While landing: the dim, the burst and the sparkles go first, the hero last.
+  const landFade = land.interpolate({ inputRange: [0, 0.75, 1], outputRange: [1, 0.15, 0] });
 
   return (
     <Animated.View
+      ref={rootRef}
       pointerEvents="auto"
       style={[styles.root, { width, height, opacity: fadeOut }]}
     >
       {/* The overlay over the whole picker. */}
-      <Animated.View style={[StyleSheet.absoluteFill, styles.dim, { opacity: dim }]} />
+      <Animated.View
+        style={[StyleSheet.absoluteFill, styles.dim, { opacity: Animated.multiply(dim, landFade) }]}
+      />
 
       {/* Sunburst + glowing core, turning slowly. */}
       <Animated.View
@@ -112,7 +149,7 @@ export default function UnlockCelebration({ image, onOpen, onDone }: Props) {
           {
             width: burst,
             height: burst,
-            opacity: light,
+            opacity: Animated.multiply(light, landFade),
             transform: [
               { rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) },
               { scale: light.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) },
@@ -148,17 +185,22 @@ export default function UnlockCelebration({ image, onOpen, onDone }: Props) {
         </Canvas>
       </Animated.View>
 
-      <Sparkles visible={light} size={heroSize * 1.5} />
+      <Sparkles visible={Animated.multiply(light, landFade)} size={heroSize * 1.5} />
 
       {/* The hero: silhouette first, then in colour. */}
       <Animated.View
         style={{
-          width: heroSize,
-          height: heroSize,
+          width: boxW,
+          height: boxH,
           transform: [
-            { scale: Animated.add(
-                heroIn.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }),
-                pop.interpolate({ inputRange: [0, 1], outputRange: [0, 0.1] }),
+            { translateX: land.interpolate({ inputRange: [0, 1], outputRange: [0, flight.dx] }) },
+            { translateY: land.interpolate({ inputRange: [0, 1], outputRange: [0, flight.dy] }) },
+            { scale: Animated.multiply(
+                Animated.add(
+                  heroIn.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }),
+                  pop.interpolate({ inputRange: [0, 1], outputRange: [0, 0.1] }),
+                ),
+                land.interpolate({ inputRange: [0, 1], outputRange: [1, 1 / k] }),
               ) },
           ],
           opacity: heroIn,
@@ -180,7 +222,7 @@ export default function UnlockCelebration({ image, onOpen, onDone }: Props) {
 const SPARKLES = 14;
 
 /** Little stars twinkling around the hero once the light is on. */
-function Sparkles({ visible, size }: { visible: Animated.Value; size: number }) {
+function Sparkles({ visible, size }: { visible: Animated.Value | Animated.AnimatedMultiplication; size: number }) {
   const twinkle = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const loop = Animated.loop(

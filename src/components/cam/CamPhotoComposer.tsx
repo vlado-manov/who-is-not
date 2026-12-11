@@ -5,6 +5,7 @@ import { captureRef } from "react-native-view-shot";
 
 import CamCaption from "./CamCaption";
 import { CAM_LAYOUT, CAM_TIMING } from "../../screens/Cam/cam.constants";
+import type { ViewInstance } from "react-native";
 
 export type CamComposeJob = {
   uri: string;
@@ -25,7 +26,7 @@ type Props = {
  * so saved and shared photos carry their text.
  */
 export default function CamPhotoComposer({ job, frame, topInset }: Props) {
-  const viewRef = useRef<View>(null);
+  const viewRef = useRef<ViewInstance>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const doneRef = useRef(false);
 

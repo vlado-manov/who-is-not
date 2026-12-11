@@ -10,7 +10,7 @@ const HERO_ASSETS_WAIT_MS = 6000;
 function getUri(source: ImageSourcePropType | undefined) {
   if (!source || typeof source === "number") return null;
   if (Array.isArray(source)) return source[0]?.uri ?? null;
-  return source.uri ?? null;
+  return (source as { uri?: string }).uri ?? null;
 }
 
 export function useHeroAssets(availableHeroes: ICharacter[]) {

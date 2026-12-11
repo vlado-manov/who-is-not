@@ -1,5 +1,4 @@
 // src/screens/Cam/camGridLayout.ts
-import { CAM_GRID_COLUMNS } from "./cam.constants";
 
 export type CamGridCell = { x: number; y: number; width: number; height: number };
 
@@ -9,43 +8,50 @@ export type CamGridLayout = {
   cells: CamGridCell[];
 };
 
+/** Space around and between the player cards; `label` = height under each square. */
+export type CamGridSpacing = { top: number; side: number; bottom: number; gap: number; label?: number };
+
 /**
- * Gapless two-column mosaic that fills the given area (see `CAM_GRID_COLUMNS`).
- * Each column shares the full height equally between its photos.
- *
- * Order of the players: with equal columns (4, 6, 8) it reads row by row, left
- * to right, as people expect from a grid; with unequal ones (3, 5, 7, 9) it
- * goes down the left column first, then the right.
+ * Square player cards, row by row, centred in the area: two columns, or three
+ * when that gives bigger squares (many players on a short screen). A last row
+ * that is not full is centred too.
  */
-export function computeCamGridLayout(
+export function computeCamSquareLayout(
   count: number,
   width: number,
   height: number,
+  spacing: CamGridSpacing,
 ): CamGridLayout {
-  const [left, right] = CAM_GRID_COLUMNS[count] ?? [
-    Math.ceil(count / 2),
-    Math.floor(count / 2),
-  ];
-  const columnWidth = right > 0 ? width / 2 : width;
-  const cellIn = (column: 0 | 1, slot: number): CamGridCell => {
-    const inColumn = column === 0 ? left : right;
-    const cellHeight = height / inColumn;
-    return {
-      x: column * columnWidth,
-      y: slot * cellHeight,
-      width: columnWidth,
-      height: cellHeight,
-    };
+  const { top, side, bottom, gap, label = 0 } = spacing;
+  const innerW = width - side * 2;
+  const innerH = height - top - bottom;
+  const fit = (cols: number) => {
+    const rows = Math.ceil(count / cols);
+    const size = Math.min(
+      (innerW - gap * (cols - 1)) / cols,
+      (innerH - gap * (rows - 1)) / rows - label,
+    );
+    return { cols, rows, size: Math.max(0, size) };
   };
+  const two = fit(2);
+  const three = fit(3);
+  const { cols, rows, size } = count > 4 && three.size > two.size ? three : two;
 
+  const cellH = size + label;
+  const gridH = rows * cellH + gap * (rows - 1);
+  const y0 = top + Math.max(0, (innerH - gridH) / 2);
   const cells: CamGridCell[] = [];
-  if (left === right) {
-    for (let slot = 0; slot < left; slot++) {
-      cells.push(cellIn(0, slot), cellIn(1, slot));
-    }
-  } else {
-    for (let slot = 0; slot < left; slot++) cells.push(cellIn(0, slot));
-    for (let slot = 0; slot < right; slot++) cells.push(cellIn(1, slot));
+  for (let i = 0; i < count; i++) {
+    const row = Math.floor(i / cols);
+    const inRow = Math.min(cols, count - row * cols);
+    const rowW = inRow * size + gap * (inRow - 1);
+    const x0 = side + (innerW - rowW) / 2;
+    cells.push({
+      x: x0 + (i % cols) * (size + gap),
+      y: y0 + row * (cellH + gap),
+      width: size,
+      height: cellH,
+    });
   }
   return { width, height, cells };
 }

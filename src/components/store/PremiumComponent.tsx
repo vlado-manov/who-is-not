@@ -1,328 +1,357 @@
-import React, { useRef, useEffect } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
-  View,
-  Image,
   Animated,
+  Easing,
+  LayoutChangeEvent,
   Pressable,
   StyleSheet,
-  useWindowDimensions,
+  Text,
+  View,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import type { StyleProp, ViewStyle } from "react-native";
+import Svg, { Path } from "react-native-svg";
+import { Ionicons } from "@expo/vector-icons";
 import CustomText from "../common/CustomText";
 import { useTranslation } from "react-i18next";
 import { PLAYER_LIMITS } from "../../game/playerLimits";
-import { formatPrice } from "../../game/unlocks";
-import { tierPlanCents } from "../../services/iapConstants";
+import { TIER_PLANS, tierPlanCents } from "../../services/iapConstants";
+import { useLocalizedPrice } from "../../hooks/useLocalizedPrice";
+import { TIKTOK_ACCENT } from "../../constants/tiktokTheme";
 
-const PREMIUM_IMG = {
-  uri: "https://pub-ec31b9c7bbbc404ebb58e9011a72c729.r2.dev/images/gallery/316ada4e-2f7a-4cc5-aa81-b303b9cea8b3-premiumStore.webp",
-};
+const PAPER = "#FFF1CC";
+const PAPER_EDGE = "#C99A45";
+const INK = "#2B1247";
+const INK_SOFT = "rgba(43,18,71,0.62)";
+const CORNER = 22;
+const NOTCH = 15;
+const SHADOW_DROP = 6;
 
-const FEATURE_KEYS = [
-  { icon: "✏️", key: "store_premium_custom_packs" },
-  { icon: "🚫", key: "store_premium_no_ads" },
-  { icon: "📸", key: "store_premium_cam_questions" },
-  { icon: "❤️", key: "store_premium_support_game" },
-];
+/** Listed under the player-count rows, in this order: no ads always last. */
+const FEATURE_KEYS = ["store_premium_cam_questions", "store_premium_no_ads"];
 
 type Props = {
   onSelect?: () => void;
   loading?: boolean;
+  /** Outer spacing, e.g. a negative top margin to sit over the store picture. */
+  style?: StyleProp<ViewStyle>;
 };
 
 /** What Premium adds to player counts, with the free limit for comparison. */
 const LIMIT_ROWS = [
-  { icon: "🎉", key: "store_premium_benefit_party", count: PLAYER_LIMITS.party.premium, free: PLAYER_LIMITS.party.free },
-  { icon: "📸", key: "store_premium_benefit_cam", count: PLAYER_LIMITS.cam.premium, free: PLAYER_LIMITS.cam.free },
-  { icon: "🌍", key: "store_premium_benefit_online", count: PLAYER_LIMITS.online.premium, free: PLAYER_LIMITS.online.free },
+  { key: "store_premium_benefit_party", count: PLAYER_LIMITS.party.premium, free: PLAYER_LIMITS.party.free },
+  { key: "store_premium_benefit_cam", count: PLAYER_LIMITS.cam.premium, free: PLAYER_LIMITS.cam.free },
+  { key: "store_premium_benefit_online", count: PLAYER_LIMITS.online.premium, free: PLAYER_LIMITS.online.free },
 ];
 
-const PremiumComponent = ({ onSelect, loading }: Props) => {
-  const { t } = useTranslation();
-  const premiumPrice = tierPlanCents("premium_monthly");
-  const { width: screenWidth } = useWindowDimensions();
-  const cardWidth = screenWidth - 32;   // marginHorizontal 16 * 2
-  // image is ~5.5 : 1 landscape ratio — render at 70% width, 2× height
-  const imgW = cardWidth * 0.70;
-  const imgH = (imgW / 5.5) * 2;
+/** Ticket outline: rounded corners and a half-circle bite on each side at every tear line. */
+export function ticketPath(w: number, h: number, tears: number[]) {
+  const R = CORNER;
+  const r = NOTCH;
+  const down = tears.map((y) => `V${y - r} A${r},${r} 0 0 0 ${w},${y + r}`).join(" ");
+  const up = [...tears].reverse().map((y) => `V${y + r} A${r},${r} 0 0 0 0,${y - r}`).join(" ");
+  return [
+    `M${R},0 H${w - R} A${R},${R} 0 0 1 ${w},${R}`,
+    down,
+    `V${h - R} A${R},${R} 0 0 1 ${w - R},${h}`,
+    `H${R} A${R},${R} 0 0 1 0,${h - R}`,
+    up,
+    `V${R} A${R},${R} 0 0 1 ${R},0 Z`,
+  ].join(" ");
+}
 
-  const pulseAnim = useRef(new Animated.Value(1)).current;
-  const glowAnim  = useRef(new Animated.Value(0)).current;
-  const shimmer   = useRef(new Animated.Value(0)).current;
-  const floatAnim = useRef(new Animated.Value(0)).current;
+/** The tear-off stub: from the last tear line to the bottom, notches included. */
+function stubPath(w: number, h: number, y: number) {
+  const R = CORNER;
+  const r = NOTCH;
+  return [
+    `M${r},${y} H${w - r} A${r},${r} 0 0 0 ${w},${y + r}`,
+    `V${h - R} A${R},${R} 0 0 1 ${w - R},${h}`,
+    `H${R} A${R},${R} 0 0 1 0,${h - R}`,
+    `V${y + r} A${r},${r} 0 0 0 ${r},${y} Z`,
+  ].join(" ");
+}
+
+function TearLine() {
+  return (
+    <View style={styles.tear}>
+      {Array.from({ length: 22 }, (_, i) => (
+        <View key={i} style={styles.tearDash} />
+      ))}
+    </View>
+  );
+}
+
+/**
+ * Premium is sold as an admission ticket to the party: cream paper, ink type,
+ * a rubber stamp that thumps on when it appears. The buy action is the ticket's
+ * own tear-off stub: an ink strip under the last tear line with the price and
+ * a paper-coloured "Get Premium" pill. The whole ticket is tappable too.
+ */
+const PremiumComponent = ({ onSelect, loading, style }: Props) => {
+  const { t } = useTranslation();
+  const premiumFallback = tierPlanCents("premium_monthly");
+  const premiumPrice = useLocalizedPrice(
+    TIER_PLANS.premium_monthly.sku,
+    premiumFallback.cents,
+    premiumFallback.currency,
+  );
+  const maxPlayers = Math.max(...LIMIT_ROWS.map((r) => r.count));
+
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  const [tearY, setTearY] = useState(0);
+  const [stubY, setStubY] = useState(0);
+
+  const float = useRef(new Animated.Value(0)).current;
+  const stamp = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    // CTA pulse
-    Animated.loop(
+    const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(pulseAnim, { toValue: 1.05, duration: 900, useNativeDriver: true }),
-        Animated.timing(pulseAnim, { toValue: 1,    duration: 900, useNativeDriver: true }),
-      ])
-    ).start();
+        Animated.timing(float, { toValue: 1, duration: 2200, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+        Animated.timing(float, { toValue: 0, duration: 2200, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    Animated.sequence([
+      Animated.delay(550),
+      Animated.spring(stamp, { toValue: 1, speed: 20, bounciness: 9, useNativeDriver: true }),
+    ]).start();
+    return () => loop.stop();
+  }, [float, stamp]);
 
-    // border glow
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(glowAnim, { toValue: 1, duration: 1400, useNativeDriver: false }),
-        Animated.timing(glowAnim, { toValue: 0, duration: 1400, useNativeDriver: false }),
-      ])
-    ).start();
+  const onCardLayout = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    setSize((s) => (s && s.w === width && s.h === height ? s : { w: width, h: height }));
+  };
+  const keepY = (set: React.Dispatch<React.SetStateAction<number>>) => (y: number) =>
+    set((prev) => (prev === y ? prev : y));
 
-    // premium image gentle float
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(floatAnim, { toValue: -5, duration: 1800, useNativeDriver: true }),
-        Animated.timing(floatAnim, { toValue:  0, duration: 1800, useNativeDriver: true }),
-      ])
-    ).start();
-
-    // shimmer sweep on the image
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(shimmer, { toValue: 1, duration: 1800, useNativeDriver: true }),
-        Animated.delay(2200),
-        Animated.timing(shimmer, { toValue: 0, duration: 0,    useNativeDriver: true }),
-        Animated.delay(600),
-      ])
-    ).start();
-  }, [pulseAnim, glowAnim, floatAnim, shimmer]);
-
-  const borderColor = glowAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ["rgba(255,210,60,0.35)", "rgba(255,210,60,0.95)"],
-  });
-
-  const shimmerX = shimmer.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-imgW, imgW * 1.2],
-  });
+  const ready = size && tearY > 0 && stubY > 0;
 
   return (
-    <View style={styles.outer}>
-      <Animated.View style={[styles.glowBorder, { borderColor }]}>
-        <LinearGradient
-          colors={["#1a0533", "#2d0b5a", "#1a0533"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.card}
-        >
-          {/* ── Tagline above image ───────────────────────────────────── */}
-          <CustomText style={styles.tagline}>{t("store_premium_tagline")}</CustomText>
+    <Animated.View
+      style={[
+        styles.outer,
+        style,
+        {
+          transform: [
+            { rotate: "-1.2deg" },
+            { translateY: float.interpolate({ inputRange: [0, 1], outputRange: [0, -4] }) },
+          ],
+        },
+      ]}
+    >
+      <Pressable
+        onLayout={onCardLayout}
+        onPress={onSelect}
+        disabled={loading}
+        accessibilityRole="button"
+        accessibilityLabel={t("store_premium_cta")}
+      >
+        {({ pressed }) => (
+          <>
+            {ready ? (
+              <Svg
+                pointerEvents="none"
+                width={size.w}
+                height={size.h + SHADOW_DROP}
+                style={StyleSheet.absoluteFill}
+              >
+                <Path
+                  d={ticketPath(size.w, size.h, [tearY, stubY])}
+                  fill={PAPER_EDGE}
+                  transform={`translate(0 ${SHADOW_DROP})`}
+                />
+                <Path d={ticketPath(size.w, size.h, [tearY, stubY])} fill={PAPER} />
+                <Path d={stubPath(size.w, size.h, stubY)} fill={pressed ? "#3A1A5E" : INK} />
+              </Svg>
+            ) : null}
 
-          {/* ── Full-width PREMIUM image with shimmer + float ────────── */}
-          <View style={[styles.imgWrap, { width: imgW, height: imgH + 12 }]}>
-            <Animated.View style={{ transform: [{ translateY: floatAnim }] }}>
-              <Image
-                source={PREMIUM_IMG}
-                style={{ width: imgW, height: imgH }}
-                resizeMode="contain"
-              />
-            </Animated.View>
-            {/* shimmer sweep */}
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                styles.shimmerBar,
-                { height: imgH, transform: [{ translateX: shimmerX }] },
-              ]}
-            />
-          </View>
+            {/* ── Head of the ticket ─────────────────────────────────── */}
+            <View
+              style={styles.head}
+              onLayout={(e) => keepY(setTearY)(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}
+            >
+              <Text style={styles.kicker} maxFontSizeMultiplier={1.1}>
+                {t("store_ticket_kicker")}
+              </Text>
+              <Text style={styles.name} maxFontSizeMultiplier={1.1} numberOfLines={1} adjustsFontSizeToFit>
+                {t("store_premium_name")}
+              </Text>
+              <CustomText style={styles.lead}>{t("store_premium_custom_packs")}</CustomText>
+              <View style={styles.chips}>
+                {["store_premium_chip_pick", "store_premium_chip_number", "store_premium_chip_input"].map((key) => (
+                  <View key={key} style={styles.chip}>
+                    <CustomText style={styles.chipText}>{t(key, { count: 10 })}</CustomText>
+                  </View>
+                ))}
+              </View>
 
-          {/* ── Custom questions highlight ────────────────────────────── */}
-          <View style={styles.customBox}>
-            <View style={styles.customHeader}>
-              <CustomText style={styles.customHeaderIcon}>✏️</CustomText>
-              <CustomText style={styles.customHeaderText}>{t("store_premium_custom_packs")}</CustomText>
+              {/* Rubber stamp: lands once, slightly crooked. */}
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  styles.stamp,
+                  {
+                    opacity: stamp.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 0.6, 0.92] }),
+                    transform: [
+                      { rotate: "11deg" },
+                      { scale: stamp.interpolate({ inputRange: [0, 1], outputRange: [2.2, 1] }) },
+                    ],
+                  },
+                ]}
+              >
+                <Text style={styles.stampText} maxFontSizeMultiplier={1}>
+                  {t("store_ticket_stamp", { count: maxPlayers })}
+                </Text>
+              </Animated.View>
             </View>
-            <CustomText style={styles.customSub}>{t("store_premium_custom_sub")}</CustomText>
-            {/* Question type chips */}
-            <View style={styles.chips}>
-              {["store_premium_chip_pick", "store_premium_chip_number", "store_premium_chip_input"].map((key) => (
-                <View key={key} style={styles.chip}>
-                  <CustomText style={styles.chipText}>{t(key, { count: 10 })}</CustomText>
+
+            <TearLine />
+
+            {/* ── What it lets you do ──────────────────────────────────── */}
+            <View
+              style={styles.body}
+              onLayout={(e) => keepY(setStubY)(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}
+            >
+              {LIMIT_ROWS.map((row) => (
+                <View key={row.key} style={styles.row}>
+                  <Ionicons name="checkmark" size={17} color={TIKTOK_ACCENT} />
+                  <CustomText style={styles.rowText}>
+                    {t(row.key, { count: row.count, free: row.free })}
+                  </CustomText>
+                </View>
+              ))}
+              {FEATURE_KEYS.map((key) => (
+                <View key={key} style={styles.row}>
+                  <Ionicons name="checkmark" size={17} color={TIKTOK_ACCENT} />
+                  <CustomText style={styles.rowText}>{t(key)}</CustomText>
                 </View>
               ))}
             </View>
-            <View style={styles.refillRow}>
-              <CustomText style={styles.refillIcon}>🎁</CustomText>
-              <CustomText style={styles.refillText}>{t("store_premium_custom_refill")}</CustomText>
-            </View>
-          </View>
 
-          {/* ── Other features ───────────────────────────────────────── */}
-          <View style={styles.features}>
-            {LIMIT_ROWS.map((row) => (
-              <View key={row.key} style={styles.featureRow}>
-                <CustomText style={styles.featureIcon}>{row.icon}</CustomText>
-                <CustomText style={styles.featureLabel}>
-                  {t(row.key, { count: row.count, free: row.free })}
-                </CustomText>
+            {/* ── The stub: price + buy ────────────────────────────────── */}
+            <View style={styles.stub}>
+              <View style={styles.priceCol}>
+                <Text style={styles.price} maxFontSizeMultiplier={1.1}>
+                  {premiumPrice}
+                </Text>
+                <CustomText style={styles.period}>{t("store_premium_price_period")}</CustomText>
               </View>
-            ))}
-            {FEATURE_KEYS.slice(1).map((f) => (
-              <View key={f.key} style={styles.featureRow}>
-                <CustomText style={styles.featureIcon}>{f.icon}</CustomText>
-                <CustomText style={styles.featureLabel}>{t(f.key)}</CustomText>
-              </View>
-            ))}
-          </View>
-
-          {/* ── Price ────────────────────────────────────────────────── */}
-          <View style={styles.priceRow}>
-            <CustomText style={styles.priceLabel}>{t("store_premium_price_only")} </CustomText>
-            <CustomText style={styles.price}>
-              {formatPrice(premiumPrice.cents, premiumPrice.currency)}
-            </CustomText>
-            <CustomText style={styles.priceSub}>{t("store_premium_price_period")}</CustomText>
-          </View>
-
-          {/* ── CTA ──────────────────────────────────────────────────── */}
-          <Pressable
-            onPress={onSelect}
-            disabled={loading}
-            style={({ pressed }) => [styles.cta, pressed && { opacity: 0.85 }]}
-          >
-            <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>
-              <LinearGradient
-                colors={["#FFD43B", "#F76B1C"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.ctaGradient}
-              >
-                <CustomText style={styles.ctaText}>
+              <View style={[styles.pill, pressed && styles.pillPressed]}>
+                <CustomText style={styles.pillText} numberOfLines={1}>
                   {loading ? "..." : t("store_premium_cta")}
                 </CustomText>
-              </LinearGradient>
-            </Animated.View>
-          </Pressable>
-        </LinearGradient>
-      </Animated.View>
-    </View>
+                <Ionicons name="arrow-forward" size={18} color={INK} />
+              </View>
+            </View>
+          </>
+        )}
+      </Pressable>
+    </Animated.View>
   );
 };
 
 const styles = StyleSheet.create({
   outer: {
-    marginHorizontal: 16,
-    marginTop: 12,
-    marginBottom: 4,
+    marginHorizontal: 18,
+    marginTop: 30,
+    marginBottom: 8 + SHADOW_DROP,
   },
-  glowBorder: {
-    borderRadius: 24,
-    borderWidth: 2,
-    overflow: "hidden",
-  },
-  card: {
-    borderRadius: 22,
+  head: {
     paddingTop: 20,
-    paddingBottom: 28,
-    paddingHorizontal: 0,
-    alignItems: "center",
-    gap: 0,
+    paddingBottom: 18,
+    paddingHorizontal: 22,
   },
-  tagline: {
-    color: "rgba(255,255,255,0.6)",
-    fontSize: 13,
-    fontWeight: "600",
-    letterSpacing: 0.3,
-    textAlign: "center",
-    marginBottom: 6,
-    paddingHorizontal: 24,
+  kicker: {
+    color: INK_SOFT,
+    fontFamily: "Tektur-Bold",
+    fontSize: 11,
+    letterSpacing: 2.4,
+    textTransform: "uppercase",
   },
-  imgWrap: {
-    overflow: "hidden",
+  name: {
+    color: INK,
+    fontFamily: "SofiaSansExtraCondensed-Black",
+    fontSize: 68,
+    lineHeight: 70,
+    marginTop: 2,
+    marginRight: 92,
+    textTransform: "uppercase",
+  },
+  lead: { color: INK, fontSize: 15, fontWeight: "800", marginTop: 4 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 10 },
+  chip: {
+    borderWidth: 1.5,
+    borderColor: INK,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  chipText: { color: INK, fontSize: 12, fontWeight: "700" },
+  stamp: {
+    position: "absolute",
+    top: 26,
+    right: 16,
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    borderWidth: 3,
+    borderColor: TIKTOK_ACCENT,
+    borderStyle: "dashed",
     alignItems: "center",
     justifyContent: "center",
-    position: "relative",
+    padding: 6,
   },
-  shimmerBar: {
-    position: "absolute",
-    top: 0,
-    width: 60,
-    backgroundColor: "rgba(255,255,255,0.18)",
-    transform: [{ skewX: "-18deg" }],
-    borderRadius: 4,
+  stampText: {
+    color: TIKTOK_ACCENT,
+    fontFamily: "SofiaSansExtraCondensed-Black",
+    fontSize: 17,
+    lineHeight: 18,
+    textAlign: "center",
+    textTransform: "uppercase",
   },
-  // Custom questions block
-  customBox: {
-    alignSelf: "stretch",
-    marginHorizontal: 16,
-    marginTop: 16,
-    marginBottom: 10,
-    backgroundColor: "rgba(255,255,255,0.07)",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "rgba(255,210,60,0.22)",
-    padding: 16,
-    gap: 10,
+  tear: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginHorizontal: NOTCH + 8,
+    height: 2,
   },
-  customHeader: { flexDirection: "row", alignItems: "center", gap: 8 },
-  customHeaderIcon: { fontSize: 20 },
-  customHeaderText: { color: "#FFD43B", fontSize: 15, fontWeight: "900" },
-  customSub: { color: "rgba(255,255,255,0.6)", fontSize: 12, lineHeight: 17 },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  chip: {
-    backgroundColor: "rgba(147,51,234,0.45)",
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderWidth: 1,
-    borderColor: "rgba(147,51,234,0.5)",
+  tearDash: { width: 6, height: 2, borderRadius: 1, backgroundColor: "rgba(43,18,71,0.28)" },
+  body: { paddingHorizontal: 22, paddingTop: 16, paddingBottom: 20, gap: 9 },
+  row: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  rowText: { flex: 1, color: INK, fontSize: 14, fontWeight: "600", lineHeight: 19 },
+  stub: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    paddingLeft: 24,
+    paddingRight: 16,
+    paddingTop: 20,
+    paddingBottom: 20,
   },
-  chipText: { color: "#e9d5ff", fontSize: 12, fontWeight: "700" },
-  refillRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  refillIcon: { fontSize: 15 },
-  refillText: { color: "rgba(255,210,60,0.85)", fontSize: 12, fontWeight: "700" },
-
-  features: {
-    alignSelf: "stretch",
+  priceCol: { flexDirection: "row", alignItems: "flex-end", gap: 3, flexShrink: 0 },
+  price: {
+    color: PAPER,
+    fontFamily: "SofiaSansExtraCondensed-Black",
+    fontSize: 40,
+    lineHeight: 42,
+  },
+  period: { color: "rgba(255,241,204,0.65)", fontSize: 14, fontWeight: "700", marginBottom: 6 },
+  pill: {
+    flexShrink: 1,
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
-    marginTop: 4,
-    marginBottom: 20,
-    paddingHorizontal: 16,
+    backgroundColor: PAPER,
+    borderRadius: 999,
+    paddingLeft: 18,
+    paddingRight: 14,
+    height: 50,
   },
-  featureRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    backgroundColor: "rgba(255,255,255,0.07)",
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 12,
-  },
-  featureIcon: { fontSize: 18 },
-  featureLabel: { flex: 1, color: "#E8D5FF", fontSize: 15, fontWeight: "600" },
-  priceRow: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    marginBottom: 18,
-  },
-  priceLabel: { color: "#C4A8FF", fontSize: 16, marginBottom: 2 },
-  price: { color: "#FFD43B", fontSize: 36, fontWeight: "900", lineHeight: 40 },
-  priceSub: { color: "#C4A8FF", fontSize: 15, marginBottom: 4 },
-  cta: {
-    alignSelf: "stretch",
-    marginHorizontal: 20,
-    borderRadius: 16,
-    overflow: "hidden",
-    shadowColor: "#FFD43B",
-    shadowOpacity: 0.5,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 8,
-  },
-  ctaGradient: {
-    paddingVertical: 16,
-    paddingHorizontal: 32,
-    alignItems: "center",
-    borderRadius: 16,
-  },
-  ctaText: {
-    color: "#1a0533",
-    fontSize: 18,
-    fontWeight: "900",
-    letterSpacing: 0.5,
-  },
+  pillPressed: { transform: [{ scale: 0.96 }] },
+  pillText: { color: INK, fontSize: 16, fontWeight: "900", flexShrink: 1 },
 });
 
 export default PremiumComponent;

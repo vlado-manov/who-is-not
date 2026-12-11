@@ -7,7 +7,8 @@ import CustomInput from "../../components/common/CustomInput";
 import { backgrounds } from "../../../assets/backgrounds";
 import { ICharacter } from "../../types/character";
 import { useTranslation } from "react-i18next";
-import { formatPrice, unlockOf } from "../../game/unlocks";
+import { unlockOf } from "../../game/unlocks";
+import { useLocalizedPrice } from "../../hooks/useLocalizedPrice";
 
 type Props = {
   hero: ICharacter;
@@ -51,15 +52,17 @@ export function HeroPickerFooter({
 
   // Locked: what it takes — a price, games to play, or the price when either works.
   const unlock = unlockOf(hero);
+  const price = useLocalizedPrice(
+    unlock.storeProductId,
+    unlock.discountPrice ?? unlock.price ?? hero.price,
+  );
   const lockedTitle =
     unlock.mode === "ACTION" && unlock.action
       ? t("lock_progress_cta", {
           current: Math.min(unlock.action.progress, unlock.action.target),
           target: unlock.action.target,
         })
-      : t("lock_buy_cta", {
-          price: formatPrice(unlock.discountPrice ?? unlock.price ?? hero.price),
-        });
+      : t("lock_buy_cta", { price });
   const ctaTitle = isLocked
     ? lockedTitle
     : isNaming

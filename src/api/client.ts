@@ -1,6 +1,7 @@
 import { NativeModules, Platform } from "react-native";
 import Constants from "expo-constants";
 import { ApiError, ApiErrorPayload, HttpMethod } from "./types";
+import { getInstallIdSync, pendingInstallId } from "../utils/installId";
 
 type RequestOptions = {
   method?: HttpMethod;
@@ -121,6 +122,9 @@ export async function apiRequest<T>(
 
   try {
     const token = options.skipAuth ? null : accessTokenGetter?.() ?? null;
+    // Requests sent while the install id is still being read at start-up wait
+    // for that (fast, never-failing) read so they carry the header too.
+    const installId = getInstallIdSync() ?? (await pendingInstallId()) ?? null;
     const res = await fetch(`${API_BASE_URL}${path}`, {
       method: options.method ?? "GET",
       headers: {
@@ -128,6 +132,7 @@ export async function apiRequest<T>(
         "x-trace-id": traceId,
         "x-client-platform": Platform.OS,
         "x-client-app-version": APP_VERSION,
+        ...(installId ? { "x-client-install-id": installId } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(options.headers ?? {}),
       },

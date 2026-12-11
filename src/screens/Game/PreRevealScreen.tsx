@@ -1,5 +1,5 @@
 import { resolvePlayerHero } from "../../game/resolvePlayerHero";
-import React, { useCallback, useMemo } from "react";
+import React, { useCallback, useEffect, useMemo } from "react";
 import { useNavigation } from "@react-navigation/native";
 import { StackNavigationProp } from "@react-navigation/stack";
 import { GameStackParamList } from "../../navigation/types";
@@ -8,7 +8,8 @@ import PreRevealLoadingLayer, {
   type PreRevealPlayer,
 } from "../../components/PreRevealLoadingLayer";
 import { usePreventBack } from "../../hooks/usePreventBack";
-import { useGameStore } from "../../store/useGameStore";
+import { getAnalyticsGameId, useGameStore } from "../../store/useGameStore";
+import { recordVoteEnded } from "../../analytics/runMetrics";
 import { useHeroesStore } from "../../store/useHeroesStore";
 
 type PreRevealNavProp = StackNavigationProp<GameStackParamList, "PreReveal">;
@@ -23,6 +24,13 @@ const PreRevealScreen = () => {
   const mode = useGameStore((s) => s.mode);
   const round = useGameStore((s) => s.round);
   const heroes = useHeroesStore((s) => s.heroes);
+
+  // Analytics only: every vote is in — ROUND_ENDED.voteMs ends here.
+  useEffect(() => {
+    const st = useGameStore.getState();
+    const runId = getAnalyticsGameId(st);
+    if (runId) recordVoteEnded(runId, (st.round || 0) + 1);
+  }, []);
 
   /** The players still in the game, as they appear on the reel. */
   const reelPlayers = useMemo((): PreRevealPlayer[] => {

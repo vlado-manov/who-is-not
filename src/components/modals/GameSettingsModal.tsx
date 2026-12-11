@@ -24,6 +24,7 @@ import AudioManager from "../../utils/audioManager";
 import { usePlateModalCardWidth } from "./usePlateModalCardWidth";
 import { useAuthStore } from "../../store/useUserStore";
 import { useEntitlements } from "../../store/useEntitlements";
+import type { ViewInstance } from "react-native";
 
 type Props = {
   setGameSettingsVisible: React.Dispatch<React.SetStateAction<boolean>>;
@@ -71,7 +72,7 @@ const GameSettingsModal = ({ setGameSettingsVisible }: Props) => {
 
   const scaleAnim = useRef(new Animated.Value(0.3)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
-  const timeDropdownTriggerRef = useRef<View>(null);
+  const timeDropdownTriggerRef = useRef<ViewInstance>(null);
   const [timeDropdownRect, setTimeDropdownRect] = useState<{
     x: number;
     y: number;

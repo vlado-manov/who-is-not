@@ -9,13 +9,14 @@ import {
 } from "@react-navigation/native";
 import { StackNavigationProp } from "@react-navigation/stack";
 
-import { GameMode } from "../../api/analytics";
+import { DeathMatchSummary, GameMode } from "../../api/analytics";
+import { recordDeathMatch } from "../../analytics/runMetrics";
 import AppImage from "../../components/AppImage";
 import FullBleedStack from "../../components/FullBleedStack";
 import { usePreventBack } from "../../hooks/usePreventBack";
 import AudioManager from "../../utils/audioManager";
 import { GameStackParamList } from "../../navigation/types";
-import { useGameStore } from "../../store/useGameStore";
+import { getAnalyticsGameId, useGameStore } from "../../store/useGameStore";
 import { useHeroesStore } from "../../store/useHeroesStore";
 import { DM_BG_URIS } from "./DeathMatch/dm.constants";
 import type { DmPlayerView } from "./DeathMatch/dm.types";
@@ -93,9 +94,12 @@ export default function DeathMatchScreen() {
   );
 
   const finish = useCallback(
-    (winnerIds: string[]) => {
+    (winnerIds: string[], summary?: DeathMatchSummary) => {
       if (doneRef.current) return;
       doneRef.current = true;
+      // Pass & play only (online GAME_FINISHED reports just `played`).
+      const runId = getAnalyticsGameId(useGameStore.getState());
+      if (summary && runId) recordDeathMatch(runId, summary);
       setDeathMatchWinners(winnerIds);
       const iLost =
         mode === "ONLINE" &&
