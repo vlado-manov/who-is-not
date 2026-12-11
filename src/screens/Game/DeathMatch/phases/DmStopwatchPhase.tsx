@@ -80,28 +80,27 @@ export default function DmStopwatchPhase({
       title={playerName}
       footer={
         // Start and Stop act on touch-down: the moment of the touch is the result.
-        watch.status === "idle" ? (
+        watch.status !== "stopped" ? (
+          // One button for Start and Stop (only its look changes), acting on
+          // touch-down: swapping buttons under the finger could lose the next
+          // touch, and the moment must be exact.
           <CustomButton
-            key="start"
-            title={t("deathmatch_start")}
+            key="watch"
+            title={
+              watch.status === "idle" ? t("deathmatch_start") : t("deathmatch_stop")
+            }
             fullWidth
             btnSize="lg"
             fontSize="lg"
-            backgroundImage={backgrounds.bg026}
-            glow
-            glowColor={DM_UI.startGlow}
-            shadowColor={DM_UI.startShadow}
-            onPressIn={watch.start}
-          />
-        ) : watch.status === "running" ? (
-          <CustomButton
-            key="stop"
-            title={t("deathmatch_stop")}
-            fullWidth
-            btnSize="lg"
-            fontSize="lg"
-            appearance="danger"
-            onPressIn={watch.stop}
+            {...(watch.status === "idle"
+              ? {
+                  backgroundImage: backgrounds.bg026,
+                  glow: true,
+                  glowColor: DM_UI.startGlow,
+                  shadowColor: DM_UI.startShadow,
+                }
+              : { appearance: "danger" as const })}
+            onPressIn={watch.press}
           />
         ) : confirmToContinue && result ? (
           <CustomButton

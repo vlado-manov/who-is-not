@@ -7,6 +7,7 @@ import {
   ScrollView,
   StyleSheet,
   Platform,
+  Animated,
 } from "react-native";
 import FullBleedStack from "../components/FullBleedStack";
 import ImageBackgroundWithLoadGate from "../components/ImageBackgroundWithLoadGate";
@@ -30,6 +31,7 @@ import { game_images } from "../../assets/images";
 import { trackPlayerSessionStarted } from "../api/analytics";
 import { useResponsive } from "../utils/responsive";
 import { useScale } from "../utils/scale";
+import { useLanguageLogoFlip } from "../hooks/useLanguageLogoFlip";
 import CustomText from "../components/common/CustomText";
 import ScreenTopBar from "../components/common/ScreenTopBar";
 import { useUserSettingsSheet } from "../context/UserSettingsModalContext";
@@ -86,6 +88,12 @@ export default function WelcomeScreen() {
         return game_images[`logo${sound}`];
     }
   }, [i18n.language, settings.soundEnabled]);
+
+  // Language switch: a playful flip of the logo (sound on/off swaps instantly).
+  const { shownLogo, transform: logoFlip } = useLanguageLogoFlip(
+    logoSource,
+    i18n.language,
+  );
 
   const toggleSound = () => {
     const newVal = !settings.soundEnabled;
@@ -167,9 +175,13 @@ export default function WelcomeScreen() {
                     }}
                     resizeMode="contain"
                   /> */}
-                  <Image
-                    source={logoSource}
-                    style={{ width: logo.width, height: logo.height }}
+                  <Animated.Image
+                    source={shownLogo}
+                    style={{
+                      width: logo.width,
+                      height: logo.height,
+                      transform: logoFlip,
+                    }}
                     resizeMode="contain"
                   />
                 </View>

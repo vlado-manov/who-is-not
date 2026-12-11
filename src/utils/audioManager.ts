@@ -155,8 +155,10 @@ class AudioManager {
   /**
    * The latest thing each player was told to do, as a counter. A delayed step
    * (playing after a rewind) checks it is still the latest before it acts.
+   * Weak, so players that are removed (a new curtain / tension player is made
+   * for every use) are not kept alive by this table round after round.
    */
-  private static orders = new Map<AudioPlayer, number>();
+  private static orders = new WeakMap<AudioPlayer, number>();
 
   private static newOrder(player: AudioPlayer): number {
     const order = (this.orders.get(player) ?? 0) + 1;

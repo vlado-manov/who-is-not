@@ -36,6 +36,8 @@ type Props = {
   loading?: boolean;
   /** Outer spacing, e.g. a negative top margin to sit over the store picture. */
   style?: StyleProp<ViewStyle>;
+  /** The legal lines under the card (the store shows them once at the bottom instead). */
+  showDisclosure?: boolean;
 };
 
 /** What Premium adds to player counts, with the free limit for comparison. */
@@ -89,7 +91,7 @@ function TearLine() {
  * own tear-off stub: an ink strip under the last tear line with the price and
  * a paper-coloured "Get Premium" pill. The whole ticket is tappable too.
  */
-const PremiumComponent = ({ onSelect, loading, style }: Props) => {
+const PremiumComponent = ({ onSelect, loading, style, showDisclosure = true }: Props) => {
   const { t } = useTranslation();
   const premiumFallback = tierPlanCents("premium_monthly");
   const premiumPrice = useLocalizedPrice(
@@ -252,10 +254,12 @@ const PremiumComponent = ({ onSelect, loading, style }: Props) => {
         )}
       </Pressable>
     </Animated.View>
-    <SubscriptionDisclosure
-      plans={[{ name: t("store_premium_name"), price: premiumPrice }]}
-      style={styles.disclosure}
-    />
+    {showDisclosure ? (
+      <SubscriptionDisclosure
+        plans={[{ name: t("store_premium_name"), price: premiumPrice }]}
+        style={styles.disclosure}
+      />
+    ) : null}
     </>
   );
 };

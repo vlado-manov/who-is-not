@@ -53,7 +53,7 @@ export async function fetchQuestions(opts?: {
   const path = qs ? `/questions?${qs}` : "/questions";
 
   const rows = await apiGet<QuestionDto[]>(path, {
-    skipAuth: true,
+    // The Bearer (when signed in) lets the server unlock the user's paid packs.
     parse: parsePayload,
   });
 
@@ -82,7 +82,7 @@ export async function fetchQuestionPacks(opts?: {
 }): Promise<QuestionPackDto[]> {
   const qs = opts?.userId ? `?userId=${encodeURIComponent(opts.userId)}` : "";
   const rows = await apiGet<QuestionPackDto[]>(`/questions/packs${qs}`, {
-    skipAuth: true,
+    // The Bearer (when signed in) lets the server mark which packs are locked.
     parse: parsePacksPayload,
   });
   return rows;
@@ -145,16 +145,14 @@ export type CustomQuestionPackSummaryDto = {
 };
 
 export async function fetchUserCustomPackSummary(userId: string) {
-  return apiGet<CustomQuestionPackSummaryDto>(`/users/${encodeURIComponent(userId)}/custom-pack`, {
-    skipAuth: true,
-  });
+  return apiGet<CustomQuestionPackSummaryDto>(`/users/${encodeURIComponent(userId)}/custom-pack`, {});
 }
 
 export async function fetchUserCustomQuestions(userId: string, type?: string) {
   const qs = type ? `?type=${encodeURIComponent(type)}` : "";
   return apiGet<{ items: CustomQuestionDto[] }>(
     `/users/${encodeURIComponent(userId)}/custom-questions${qs}`,
-    { skipAuth: true },
+    {},
   );
 }
 
@@ -165,7 +163,7 @@ export async function createUserCustomQuestion(
   return apiPost<CustomQuestionDto>(
     `/users/${encodeURIComponent(userId)}/custom-questions`,
     input,
-    { skipAuth: true },
+    {},
   );
 }
 
@@ -177,13 +175,13 @@ export async function updateUserCustomQuestion(
   return apiPatch<CustomQuestionDto>(
     `/users/${encodeURIComponent(userId)}/custom-questions/${encodeURIComponent(questionId)}`,
     input,
-    { skipAuth: true },
+    {},
   );
 }
 
 export async function deleteUserCustomQuestion(userId: string, questionId: string) {
   return apiDelete<{ success: boolean }>(
     `/users/${encodeURIComponent(userId)}/custom-questions/${encodeURIComponent(questionId)}`,
-    { skipAuth: true },
+    {},
   );
 }

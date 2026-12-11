@@ -7,6 +7,7 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
+import { useHiddenUnderGameplay } from "../hooks/useHiddenUnderGameplay";
 
 export type WarmBubblesVariant =
   | "normal"
@@ -181,7 +182,8 @@ const WarmBubbleRow = memo(function WarmBubbleRow({
   delay,
   opacity,
   color,
-}: BubbleDef) {
+  paused,
+}: BubbleDef & { paused: boolean }) {
   const { height } = useWindowDimensions();
   const posY = useRef(new Animated.Value(0)).current;
   const alpha = useRef(new Animated.Value(0)).current;
@@ -189,6 +191,14 @@ const WarmBubbleRow = memo(function WarmBubbleRow({
   const animationRef = useRef<Animated.CompositeAnimation | null>(null);
 
   useEffect(() => {
+    // Under a running game nobody sees this bubble: stop it (the cleanup of
+    // the previous run already did) and leave it as on mount, so it comes
+    // back exactly as a fresh mount would.
+    if (paused) {
+      posY.setValue(0);
+      alpha.setValue(0);
+      return;
+    }
     let mounted = true;
     const run = () => {
       if (!mounted) return;
@@ -237,7 +247,7 @@ const WarmBubbleRow = memo(function WarmBubbleRow({
       posY.stopAnimation();
       alpha.stopAnimation();
     };
-  }, [height, size, dur, delay, opacity, posY, alpha]);
+  }, [height, size, dur, delay, opacity, posY, alpha, paused]);
 
   return (
     <Animated.View
@@ -275,10 +285,11 @@ type Props = {
 
 export default function WarmBubblesOverlay({ variant = "normal" }: Props) {
   const bubbles = useMemo(() => bubblesForVariant(variant), [variant]);
+  const paused = useHiddenUnderGameplay();
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       {bubbles.map((b, i) => (
-        <WarmBubbleRow key={`${variant}-${i}`} {...b} />
+        <WarmBubbleRow key={`${variant}-${i}`} {...b} paused={paused} />
       ))}
     </View>
   );

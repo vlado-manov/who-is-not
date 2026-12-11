@@ -17,6 +17,8 @@ import SubscriptionDisclosure from "./SubscriptionDisclosure";
 type Props = {
   onSelect: (plan: Extract<TierPlan, "expert_monthly" | "expert_lifetime">) => void;
   loading?: boolean;
+  /** The legal lines under the card (the store shows them once at the bottom instead). */
+  showDisclosure?: boolean;
 };
 
 const HOLO = ["#8EF6FF", "#C49BFF", "#FF9AD5", "#FFE38A", "#8EF6FF"] as const;
@@ -63,7 +65,7 @@ function usePlanPrice(plan: TierPlan): string {
  * black card, holographic "all access" foil, numbered perks like a badge and
  * a barcode. It swings a little so the eye lands on it.
  */
-export default function ExpertComponent({ onSelect, loading }: Props) {
+export default function ExpertComponent({ onSelect, loading, showDisclosure = true }: Props) {
   const { t } = useTranslation();
   const monthly = usePlanPrice("expert_monthly");
   const forever = usePlanPrice("expert_lifetime");
@@ -197,13 +199,15 @@ export default function ExpertComponent({ onSelect, loading }: Props) {
         </Holo>
       </Pressable>
     </Animated.View>
-    <SubscriptionDisclosure
-      plans={[
-        { name: t("store_expert_title"), price: monthly },
-        { name: t("store_expert_title"), price: forever, lifetime: true },
-      ]}
-      style={styles.disclosure}
-    />
+    {showDisclosure ? (
+      <SubscriptionDisclosure
+        plans={[
+          { name: t("store_expert_title"), price: monthly },
+          { name: t("store_expert_title"), price: forever, lifetime: true },
+        ]}
+        style={styles.disclosure}
+      />
+    ) : null}
     </>
   );
 }

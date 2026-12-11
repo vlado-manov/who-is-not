@@ -7,6 +7,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+import { useHiddenUnderGameplay } from "../../hooks/useHiddenUnderGameplay";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -80,7 +81,14 @@ function CandyButton({ tone, pressed }: { tone: Exclude<TopButtonTone, "default"
   const look = CANDY[tone];
   const idle = useRef(new Animated.Value(0)).current;
 
+  // Stopped while the menu sits under a running game (nobody sees it).
+  const hidden = useHiddenUnderGameplay();
+
   useEffect(() => {
+    if (hidden) {
+      idle.setValue(0);
+      return;
+    }
     const spinMs = SPIN_MS[tone];
     const loop =
       spinMs
@@ -96,7 +104,7 @@ function CandyButton({ tone, pressed }: { tone: Exclude<TopButtonTone, "default"
           );
     loop.start();
     return () => loop.stop();
-  }, [idle, tone]);
+  }, [idle, tone, hidden]);
 
   const iconMotion =
     SPIN_MS[tone]
@@ -135,13 +143,19 @@ function ProfileAvatar({ image, pressed }: { image: ImageSourcePropType; pressed
   const { sz } = useScale();
   const styles = useScaledStyles(baseStyles);
   const spin = useRef(new Animated.Value(0)).current;
+  // Stopped while the menu sits under a running game (nobody sees it).
+  const hidden = useHiddenUnderGameplay();
   useEffect(() => {
+    if (hidden) {
+      spin.setValue(0);
+      return;
+    }
     const loop = Animated.loop(
       Animated.timing(spin, { toValue: 1, duration: 6000, easing: Easing.linear, useNativeDriver: true }),
     );
     loop.start();
     return () => loop.stop();
-  }, [spin]);
+  }, [spin, hidden]);
 
   return (
     <View style={[styles.avatarWrap, pressed && styles.candyPressed]}>

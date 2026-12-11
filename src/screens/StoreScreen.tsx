@@ -1,4 +1,4 @@
-import { createScaledStyles } from "../utils/scale";
+import { createScaledStyles, scaleOnce } from "../utils/scale";
 import React, { useMemo, useRef, useEffect } from "react";
 import {
   View,
@@ -55,6 +55,9 @@ import { IBundle } from "../types/bundle";
 import { trackItemPurchased } from "../api/analytics";
 import { alertPurchaseProblem, useStorePurchase } from "../hooks/useStorePurchase";
 import { useLocalizedPrice } from "../hooks/useLocalizedPrice";
+import SubscriptionDisclosure, {
+  type DisclosurePlan,
+} from "../components/store/SubscriptionDisclosure";
 import LifetimeSubscriptionSheet from "../components/store/LifetimeSubscriptionSheet";
 import {
   HERO_FALLBACK_CENTS,
@@ -709,6 +712,43 @@ function SupportCard({ onDonate }: { onDonate: () => void }) {
   );
 }
 
+// ── Subscription terms (once, at the bottom of the store) ──────────────────
+function usePlanPrice(plan: TierPlan): string {
+  const fallback = tierPlanCents(plan);
+  return useLocalizedPrice(TIER_PLANS[plan].sku, fallback.cents, fallback.currency);
+}
+
+/** The required plan/price/renewal/legal lines for every plan still on offer, shown once. */
+function StoreSubscriptionTerms({
+  showPremium,
+  showExpert,
+}: {
+  showPremium: boolean;
+  showExpert: boolean;
+}) {
+  const { t } = useTranslation();
+  const premium = usePlanPrice("premium_monthly");
+  const expertMonthly = usePlanPrice("expert_monthly");
+  const expertForever = usePlanPrice("expert_lifetime");
+  const plans: DisclosurePlan[] = [
+    ...(showPremium ? [{ name: t("store_premium_name"), price: premium }] : []),
+    ...(showExpert
+      ? [
+          { name: t("store_expert_title"), price: expertMonthly },
+          { name: t("store_expert_title"), price: expertForever, lifetime: true },
+        ]
+      : []),
+  ];
+  if (plans.length === 0) return null;
+  return (
+    <SubscriptionDisclosure
+      plans={plans}
+      showRestore={false}
+      style={{ marginHorizontal: scaleOnce(22), marginTop: scaleOnce(8), marginBottom: scaleOnce(24) }}
+    />
+  );
+}
+
 // ── Restore row ───────────────────────────────────────────────────────────────
 function RestoreRow({
   onRestore,
@@ -1044,6 +1084,7 @@ const StoreScreen = () => {
             {!isPremium && (
               <>
                 <PremiumComponent
+                  showDisclosure={false}
                   onSelect={() => void handlePremiumBuy()}
                   loading={isLoading}
                   style={{ marginTop: -headerOverlap * 0.35 }}
@@ -1063,6 +1104,7 @@ const StoreScreen = () => {
             {!isExpert && (
               <>
                 <ExpertComponent
+                  showDisclosure={false}
                   onSelect={handleTierBuy}
                   loading={isLoading}
                 />
@@ -1167,6 +1209,8 @@ const StoreScreen = () => {
               onRestore={handleRestore}
               isLoading={isLoading && state === "loading"}
             />
+            {/* Subscription terms: once, at the very bottom of the store. */}
+            <StoreSubscriptionTerms showPremium={!isPremium} showExpert={!isExpert} />
     </>
   );
 

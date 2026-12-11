@@ -56,7 +56,6 @@ export async function registerForPushNotifications(
         token,
         platform: Platform.OS === "android" ? "android" : "ios",
       },
-      skipAuth: true,
     });
   } catch {
     // non-fatal — token will be re-sent on next launch

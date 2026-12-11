@@ -92,20 +92,19 @@ export default function CurtainOverlay({
   // Tablets: a shorter, taller bar centred low on the screen (phones unchanged).
   const { s: uiScale } = useScale();
   const isTabletLoader = uiScale > 1;
-  const tabletLoaderWidth = Math.round(Math.min(safeW * 0.5, 560 * uiScale * 0.7));
-  const tabletLoaderHeight = Math.round(36 * uiScale * 1.35);
-  const tabletLoaderShell = isTabletLoader
-    ? {
-        left: (safeW - tabletLoaderWidth) / 2,
-        right: (safeW - tabletLoaderWidth) / 2,
-        bottom: Math.round(80 * uiScale),
-      }
-    : null;
-  const tabletLoaderTrack = isTabletLoader ? { height: tabletLoaderHeight } : null;
-  // Fill spans the track's inner width (6 + 2 pt borders each side) on tablets.
-  const loaderBarMaxWidth = isTabletLoader
-    ? Math.max(0, tabletLoaderWidth - 16)
-    : Math.max(0, safeW - 64);
+  // Phones: a bit narrower (70% of the screen) and taller (44 pt) than before.
+  const tabletLoaderWidth = isTabletLoader
+    ? Math.round(Math.min(safeW * 0.5, 560 * uiScale * 0.7))
+    : Math.round(safeW * 0.7);
+  const tabletLoaderHeight = isTabletLoader ? Math.round(36 * uiScale * 1.35) : 44;
+  const tabletLoaderShell = {
+    left: (safeW - tabletLoaderWidth) / 2,
+    right: (safeW - tabletLoaderWidth) / 2,
+    bottom: isTabletLoader ? Math.round(80 * uiScale) : 80,
+  };
+  const tabletLoaderTrack = { height: tabletLoaderHeight };
+  // The fill spans the track's inner width (6 + 2 pt borders each side).
+  const loaderBarMaxWidth = Math.max(0, tabletLoaderWidth - 16);
   const loaderFillWidth = welcomeProgress.interpolate({
     inputRange: [0, 1],
     outputRange: [0, loaderBarMaxWidth],
@@ -638,7 +637,7 @@ export default function CurtainOverlay({
                   style={[styles.loaderShell, tabletLoaderShell, { opacity: loaderOpacity }]}
                 >
                   <View style={[styles.loaderTrack, tabletLoaderTrack]}>
-                    <View style={[styles.loaderTrackSecond, isTabletLoader && { flex: 1 }]}>
+                    <View style={[styles.loaderTrackSecond, { flex: 1 }]}>
                       <Animated.View
                         style={[
                           styles.loaderFillClip,
@@ -745,7 +744,7 @@ export default function CurtainOverlay({
             style={[styles.loaderShell, tabletLoaderShell, { opacity: loaderOpacity }]}
           >
             <View style={[styles.loaderTrack, tabletLoaderTrack]}>
-              <View style={[styles.loaderTrackSecond, isTabletLoader && { flex: 1 }]}>
+              <View style={[styles.loaderTrackSecond, { flex: 1 }]}>
                 <Animated.View
                   style={[styles.loaderFillClip, { width: loaderFillWidth }]}
                 >

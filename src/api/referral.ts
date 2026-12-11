@@ -38,11 +38,11 @@ export type ReferralClickPayload = {
 const PENDING_REFERRAL_KEY = "pending_referral_code";
 
 export async function getReferralMe(userId: string) {
-  return apiGet<ReferralMeResponse>(`/referral/me/${userId}`, { skipAuth: true });
+  return apiGet<ReferralMeResponse>(`/referral/me/${userId}`);
 }
 
 export async function getReferralStats(userId: string) {
-  return apiGet<ReferralStatsResponse>(`/referral/stats/${userId}`, { skipAuth: true });
+  return apiGet<ReferralStatsResponse>(`/referral/stats/${userId}`);
 }
 
 export async function postReferralClick(payload: ReferralClickPayload) {

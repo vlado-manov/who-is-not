@@ -30,6 +30,7 @@ import { useAuthStore } from "../store/useUserStore";
 import { game_images } from "../../assets/images";
 import AudioManager from "../utils/audioManager";
 import AppImage from "../components/AppImage";
+import { useLanguageLogoFlip } from "../hooks/useLanguageLogoFlip";
 import { trackPlayerSessionStarted } from "../api/analytics";
 import { useResponsive } from "../utils/responsive";
 import { useProfileAvatarSource } from "../hooks/useProfileAvatarSource";
@@ -190,6 +191,14 @@ const MenuPlayScreen = () => {
         return game_images[`logo${sound}`];
     }
   }, [i18n.language, settings.soundEnabled]);
+  const {
+    shownLogo,
+    transform: logoFlip,
+    backdropTransform: burstLangHop,
+  } = useLanguageLogoFlip(
+    logoSource,
+    i18n.language,
+  );
 
   // The Bulgarian, French and Spanish logos read smaller than the English one.
   const logoScale =
@@ -359,9 +368,10 @@ const MenuPlayScreen = () => {
                     contentFit="contain"
                   /> */}
                 {/* Behind the logo, centred on it; it may spill past the logo box. */}
-                <AppImage
-                  source={MENU_LOGO_BURST}
-                  contentFit="contain"
+                {/* The burst reacts lightly too: a soft hop on a language switch,
+                    and a small swell + twist when the logo is tapped. */}
+                <Animated.View
+                  pointerEvents="none"
                   style={{
                     position: "absolute",
                     zIndex: 0,
@@ -369,8 +379,29 @@ const MenuPlayScreen = () => {
                     height: burstHeight,
                     left: (logo.width - burstWidth) / 2,
                     top: (logo.height - burstHeight) / 4,
+                    transform: [
+                      ...burstLangHop,
+                      {
+                        scale: logoHop.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [1, 1.04],
+                        }),
+                      },
+                      {
+                        rotate: logoHop.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: ["0deg", "-3deg"],
+                        }),
+                      },
+                    ],
                   }}
-                />
+                >
+                  <AppImage
+                    source={MENU_LOGO_BURST}
+                    contentFit="contain"
+                    style={{ width: "100%", height: "100%" }}
+                  />
+                </Animated.View>
                 <Animated.View
                   style={{
                     zIndex: 1,
@@ -390,11 +421,14 @@ const MenuPlayScreen = () => {
                     ],
                   }}
                 >
-                  <AppImage
-                    source={logoSource}
-                    style={{ width: logo.width, height: logo.height }}
-                    contentFit="contain"
-                  />
+                  {/* Language switch: a playful flip (sound on/off swaps instantly). */}
+                  <Animated.View style={{ transform: logoFlip }}>
+                    <AppImage
+                      source={shownLogo}
+                      style={{ width: logo.width, height: logo.height }}
+                      contentFit="contain"
+                    />
+                  </Animated.View>
                 </Animated.View>
               </View>
             </Pressable>
