@@ -1,4 +1,5 @@
-import React, { useRef, useEffect, useState } from "react";
+import { createScaledStyles, scaleOnce, useScale } from "../../utils/scale";
+import React, { createContext, useContext, useRef, useEffect, useState } from "react";
 import {
   View,
   Image,
@@ -65,6 +66,20 @@ function useBundlePrices(item: IBundle, t: TFunction) {
   return { now, was, badge };
 }
 
+/**
+ * The bundle card's width. Phones: the screen minus the 16 pt side margins (as
+ * before). Tablets: the bundle sits in a column (e.g. the left half of the
+ * landscape store), so it is measured from that column, never the window.
+ */
+const BundleWidthContext = createContext<number>(0);
+function useBundleCardWidth(): number {
+  const { width: screenW } = useWindowDimensions();
+  const { s } = useScale();
+  const measured = useContext(BundleWidthContext);
+  if (s > 1 && measured > 0) return Math.max(0, measured - scaleOnce(16) * 2);
+  return screenW - 32;
+}
+
 function ChestBundle({
   item,
   onSelect,
@@ -83,9 +98,10 @@ function ChestBundle({
   };
 }) {
   const { t } = useTranslation();
-  const { width: screenW, height: screenH } = useWindowDimensions();
-  const cardW = screenW - 32;
-  const imgH = cardW * 0.75;
+  const { height: screenH } = useWindowDimensions();
+  const cardW = useBundleCardWidth();
+  // Tablets: the chest art is also capped by the screen height.
+  const imgH = Math.min(cardW * 0.75, screenH * 0.42);
 
   const shakeRot = useRef(new Animated.Value(0)).current;
   const shakeScale = useRef(new Animated.Value(1)).current;
@@ -372,7 +388,7 @@ function ChestBundle({
   );
 }
 
-const chestStyles = StyleSheet.create({
+const chestStyles = createScaledStyles({
   wrap: {
     marginHorizontal: 16,
     marginBottom: 14,
@@ -465,9 +481,9 @@ function CharacterBundle({
   };
 }) {
   const { t } = useTranslation();
-  const { width: screenW } = useWindowDimensions();
+  const cardW = useBundleCardWidth();
   const charUri = toUri(item.characterImage);
-  const charImgW = (screenW - 32) * 0.5;
+  const charImgW = cardW * 0.5;
   const charImgH = charImgW * 1.1;
 
   const floatY = useRef(new Animated.Value(0)).current;
@@ -580,7 +596,7 @@ function CharacterBundle({
   );
 }
 
-const charStyles = StyleSheet.create({
+const charStyles = createScaledStyles({
   outerWrap: {
     marginHorizontal: 16,
     marginBottom: 14,
@@ -736,7 +752,7 @@ function DefaultBundle({
   );
 }
 
-const defStyles = StyleSheet.create({
+const defStyles = createScaledStyles({
   wrap: {
     marginHorizontal: 16,
     marginBottom: 14,
@@ -838,7 +854,50 @@ const BundleComponent = ({ item, onSelect, delay = 0, scrollY }: Props) => {
   }, [fadeAnim, slideAnim, scaleAnim, delay]);
 
   const entrance = { opacity: fadeAnim, slide: slideAnim, scale: scaleAnim };
+  const [columnW, setColumnW] = useState(0);
+  const { s: uiScale } = useScale();
 
+  return (
+    <View
+      // Tablets: the card spans 100% of its column (the wrapper reaches out
+      // past the card's own 16 pt side margins).
+      style={[
+        { width: "100%" },
+        uiScale > 1 && {
+          width: undefined,
+          alignSelf: "stretch",
+          marginHorizontal: -scaleOnce(16),
+        },
+      ]}
+      onLayout={(e) => setColumnW(Math.round(e.nativeEvent.layout.width))}
+    >
+      <BundleWidthContext.Provider value={columnW}>
+        <BundleBody
+          item={item}
+          onSelect={onSelect}
+          delay={delay}
+          scrollY={scrollY}
+          entrance={entrance}
+        />
+      </BundleWidthContext.Provider>
+    </View>
+  );
+};
+
+function BundleBody({
+  item,
+  onSelect,
+  delay,
+  scrollY,
+  entrance,
+}: Props & {
+  delay: number;
+  entrance: {
+    opacity: Animated.Value;
+    slide: Animated.Value;
+    scale: Animated.Value;
+  };
+}) {
   if (item.closedImage) {
     return (
       <ChestBundle
@@ -856,6 +915,6 @@ const BundleComponent = ({ item, onSelect, delay = 0, scrollY }: Props) => {
     );
   }
   return <DefaultBundle item={item} onSelect={onSelect} entrance={entrance} />;
-};
+}
 
 export default BundleComponent;

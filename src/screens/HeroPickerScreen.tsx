@@ -47,6 +47,7 @@ import GameKeyboard, {
 /** Same limit as the name field in the footer. */
 const HERO_NAME_MAX = 8;
 import AudioManager from "../utils/audioManager";
+import { useScale, useScaledStyles } from "../utils/scale";
 import { game_images } from "../../assets/images";
 import { backgrounds } from "../../assets/backgrounds";
 import { useIconPressAnim } from "../hooks/useIconPressAnim";
@@ -67,7 +68,7 @@ import Round1TransitionOverlay from "../components/Round1TransitionOverlay";
 import { useHeroAssets } from "./HeroPicker/hooks/useHeroAssets";
 import { usePassDeviceAssetsReady } from "./HeroPicker/hooks/usePassDeviceAssetsReady";
 import {
-  CAROUSEL_DIST,
+  CAROUSEL_DIST_RATIO,
   CAROUSEL_IN_DUR,
   CAROUSEL_OPACITY_FADE_START_RATIO,
   CAROUSEL_OUT_DUR,
@@ -85,7 +86,6 @@ import {
 } from "./HeroPicker/constants/heroPicker.constants";
 import { CustomInputHandle } from "../components/common/CustomInput";
 import { Confetti, ContinuousConfetti } from "react-native-fast-confetti";
-import { Dimensions } from "react-native";
 import LottieView from "lottie-react-native";
 import { lottie } from "../../assets/lottie";
 import { trackCharacterSelected } from "../api/analytics";
@@ -138,7 +138,6 @@ import { openStoreOverlay } from "../navigation/openStoreOverlay";
 
 const AnimatedImage = Animated.createAnimatedComponent(Image);
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 type CreateNav = StackNavigationProp<CreateGameStackParamList, "HeroPicker">;
 type RootNav = StackNavigationProp<RootStackParamList>;
 type HeroNav = CompositeNavigationProp<CreateNav, RootNav>;
@@ -154,7 +153,17 @@ const ROULETTE_BRAKE_STEP_MS = 40;
 
 export default function HeroPickerScreen() {
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const isTablet = windowWidth >= 768 && windowWidth > windowHeight;
+  const isLandscapeHero =
+    Math.min(windowWidth, windowHeight) >= 768 && windowWidth > windowHeight;
+  /** Landscape iPad: the measured width of the hero stage pane (not the window). */
+  const [stagePaneW, setStagePaneW] = useState(0);
+  const CAROUSEL_DIST = Math.round(
+    (isLandscapeHero && stagePaneW > 0 ? stagePaneW : windowWidth) *
+      CAROUSEL_DIST_RATIO,
+  );
+  const { s, sz } = useScale();
+  const staticStyles = useScaledStyles(baseStaticStyles);
+  const isTablet = Math.min(windowWidth, windowHeight) >= 768;
   const route = useRoute<HeroRoute>();
   const navigation = useNavigation<HeroNav>();
   const { openUserSettings } = useUserSettingsSheet();
@@ -196,7 +205,7 @@ export default function HeroPickerScreen() {
   const heroIntroReadySentRef = useRef(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const footerTranslateY = useRef(new Animated.Value(0)).current;
-  const skipTranslateY = useRef(new Animated.Value(-50)).current;
+  const skipTranslateY = useRef(new Animated.Value(-sz(50))).current;
   const skipScale = useRef(new Animated.Value(0.6)).current;
   const skipOpacity = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -406,11 +415,11 @@ export default function HeroPickerScreen() {
     availableHeroes.length === 0
       ? undefined
       : (availableHeroes[idx] ?? availableHeroes[0]);
-  const quoteOverlayTop = useMemo(() => insets.top + 8, [insets.top]);
-  const footerBottomPad = 40;
+  const quoteOverlayTop = useMemo(() => insets.top + sz(8), [insets.top, sz]);
+  const footerBottomPad = sz(40);
   const styles = useMemo(
-    () => createHeroPickerStyles(quoteOverlayTop, windowWidth),
-    [quoteOverlayTop, windowWidth],
+    () => createHeroPickerStyles(quoteOverlayTop, windowWidth, s, sz),
+    [quoteOverlayTop, windowWidth, s, sz],
   );
   const titleToHeroGapPx = useMemo(
     () =>
@@ -688,7 +697,7 @@ export default function HeroPickerScreen() {
     }),
   ).current;
   const overlayOpacity = useRef(new Animated.Value(0)).current;
-  const bubbleTranslateY = useRef(new Animated.Value(-28)).current;
+  const bubbleTranslateY = useRef(new Animated.Value(-sz(28))).current;
   const bubbleOpacity = useRef(new Animated.Value(0)).current;
   const bubbleScale = useRef(new Animated.Value(0.98)).current;
   const quoteBubbleRef = useRef<QuoteBubbleHandle>(null);
@@ -721,7 +730,7 @@ export default function HeroPickerScreen() {
   // Skip бутон: появява се с анимация когато започва финалният цитат
   useEffect(() => {
     if (!selected || quoteMode !== "final") return;
-    skipTranslateY.setValue(-50);
+    skipTranslateY.setValue(-sz(50));
     skipScale.setValue(0.6);
     skipOpacity.setValue(0);
     Animated.parallel([
@@ -916,7 +925,7 @@ export default function HeroPickerScreen() {
     setIsAnimating(true);
     overlayOpacity.setValue(0);
     bubbleOpacity.setValue(0);
-    bubbleTranslateY.setValue(-28);
+    bubbleTranslateY.setValue(-sz(28));
     bubbleScale.setValue(0.98);
     Animated.timing(overlayOpacity, {
       toValue: 1,
@@ -961,7 +970,7 @@ export default function HeroPickerScreen() {
               useNativeDriver: true,
             }),
             Animated.timing(bubbleTranslateY, {
-              toValue: -90,
+              toValue: -sz(90),
               duration: QUOTE_EXIT_DUR,
               useNativeDriver: true,
             }),
@@ -1320,6 +1329,175 @@ export default function HeroPickerScreen() {
     handleSelect();
   };
 
+  const heroHeaderNode = (
+                <View
+                  pointerEvents="box-none"
+                  style={{
+                    zIndex: 20,
+                    opacity:
+                      isNaming || selected || onlineHeroClaimLoading ? 0 : 1,
+                  }}
+                >
+                  <HeroPickerHeader />
+                </View>
+  );
+  const heroStageNode = (
+                <View
+                  style={{
+                    marginTop: titleToHeroGapPx,
+                    flex: 1,
+                    minHeight: 0,
+                    overflow: "visible",
+                    zIndex: 15,
+                    position: "relative",
+                  }}
+                >
+                  <View
+                    pointerEvents="none"
+                    style={{
+                      position: "absolute",
+                      // Landscape iPad: the whole stage art fits the pane (no crop).
+                      left: isLandscapeHero ? 0 : -sz(16),
+                      right: isLandscapeHero ? 0 : -sz(16),
+                      bottom: bottomArtBottomPx,
+                      height: `${Math.round(HERO_PICKER_BOTTOM_ART_HEIGHT_RATIO * 102)}%`,
+                      zIndex: 0,
+                    }}
+                  >
+                    <AppImage
+                      source={game_images.heroPickerBottom}
+                      contentFit={isLandscapeHero ? "contain" : "cover"}
+                      contentPosition={isLandscapeHero ? "bottom" : undefined}
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                        opacity: isNameInputFocused ? 0 : 1,
+                      }}
+                    />
+                  </View>
+                  <HeroStage
+                    key={displayHero.id}
+                    hero={shownHero}
+                    heroScale={heroScale}
+                    imageRef={stageImageRef}
+                    imageHidden={!!celebration}
+                    // Landscape iPad: heroes smaller (0.75 × 1.1) and 44 pt higher.
+                    // Portrait iPad: heroes 20% bigger and a little lower.
+                    imageSizeRatio={
+                      isLandscapeHero ? 0.825 : isTablet ? 1.2 : 1
+                    }
+                    imageLift={isLandscapeHero ? 44 : isTablet ? -sz(24) : 0}
+                    opacity={opacity}
+                    translateX={translateX}
+                    selected={selected || isNaming}
+                    panResponder={
+                      !isNaming && !selected ? panResponder : undefined
+                    }
+                    canInteract={
+                      !isNaming &&
+                      !selected &&
+                      !isAnimating &&
+                      !onlineHeroClaimLoading &&
+                      availableHeroes.length > 1
+                    }
+                    previewing={previewing}
+                    onPrev={onPrev}
+                    onNext={onNext}
+                    leftArrowAnim={leftArrowAnim}
+                    rightArrowAnim={rightArrowAnim}
+                    styles={styles}
+                    // Outfits: only for a hero with skins, before it is picked.
+                    outfitButton={
+                      heroSkins.length > 0 && !lockedHero && !selected && !isNaming ? (
+                        <OutfitToggle
+                          index={outfitIndex}
+                          total={heroSkins.length + 1}
+                          locked={!shownHero.unlocked}
+                          onPress={cycleOutfit}
+                        />
+                      ) : undefined
+                    }
+                  />
+                </View>
+  );
+  const heroFooterNode = (
+                <View
+                  style={{
+                    marginTop: heroToFooterGapPx,
+                    paddingBottom: footerBottomPad,
+                    zIndex: 25,
+                    alignItems: "center",
+                    width: "100%",
+                    position: "relative",
+                  }}
+                >
+                  {selected && quoteMode === "final" ? (
+                    <Animated.View
+                      pointerEvents="auto"
+                      style={{
+                        position: "absolute",
+                        left: sz(16),
+                        right: sz(16),
+                        bottom: footerBottomPad,
+                        zIndex: 26,
+                        opacity: skipOpacity,
+                        transform: [
+                          {
+                            translateY: Animated.add(
+                              skipTranslateY,
+                              footerTranslateY,
+                            ),
+                          },
+                          { scale: skipScale },
+                          { translateY: sz(6) },
+                        ],
+                      }}
+                    >
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={onSkip}
+                        hitSlop={{ top: sz(18), right: sz(28), bottom: sz(18), left: sz(28) }}
+                        style={({ pressed }) => [
+                          staticStyles.skipTextBtn,
+                          pressed && staticStyles.skipTextBtnPressed,
+                        ]}
+                      >
+                        <CustomText
+                          variant="p"
+                          className="text-center font-semibold"
+                        >
+                          {t("hero_picker_skip")}
+                        </CustomText>
+                      </Pressable>
+                    </Animated.View>
+                  ) : null}
+                  <HeroPickerFooter
+                    hero={shownHero}
+                    isNaming={isNaming}
+                    playerName={playerName}
+                    disabled={
+                      selected || claimSubmitting || onlineHeroClaimLoading
+                    }
+                    inputRef={nameInputRef}
+                    onChangeName={(v) => setPlayerName(v)}
+                    onConfirm={isNaming ? onConfirmName : handleFooterConfirm}
+                    styles={styles}
+                    alignSide={isLandscapeHero ? "end" : undefined}
+                    style={{
+                      opacity: selected ? 0 : 1,
+                      pointerEvents: selected ? "none" : "auto",
+                      width: "100%",
+                    }}
+                    keyboardLiftStyle={{
+                      transform: [{ translateY: footerTranslateY }],
+                    }}
+                    onInputPress={() => setNameKeyboardVisible(true)}
+                    onInputFocus={() => setIsNameInputFocused(true)}
+                    onInputBlur={() => setIsNameInputFocused(false)}
+                  />
+                </View>
+  );
+
   return (
     <KeyboardAvoidingView enabled={false} style={{ flex: 1 }}>
       <FullBleedStack
@@ -1349,7 +1527,7 @@ export default function HeroPickerScreen() {
           {showRound1Content ? (
             <>
               <View className="flex-1 justify-center relative">
-                <View style={isTablet ? { maxWidth: 560, alignSelf: "center", width: "100%" } : undefined}>
+                <View style={isTablet ? { maxWidth: "88%", alignSelf: "center", width: "100%" } : undefined}>
                   <CustomText variant="h2" sizeDelta={4} className="text-center mb-2" shadow style={{ fontFamily: "Tektur-ExtraBold" }}>
                     {t("round_label")}
                   </CustomText>
@@ -1358,7 +1536,7 @@ export default function HeroPickerScreen() {
                   </CustomText>
                 </View>
                 <View className="mb-16 absolute bottom-0 left-0 right-0">
-                  <View style={isTablet ? { maxWidth: 560, alignSelf: "center", width: "100%", paddingHorizontal: 64 } : { paddingHorizontal: 64 }}>
+                  <View style={isTablet ? { maxWidth: "88%", alignSelf: "center", width: "100%", paddingHorizontal: sz(64) } : { paddingHorizontal: 64 }}>
                     <CustomButton
                       title={t("start_btn")}
                       backgroundImage={backgrounds.bg026}
@@ -1424,8 +1602,8 @@ export default function HeroPickerScreen() {
                     position: "absolute",
                     top: 0,
                     left: 0,
-                    width: SCREEN_WIDTH,
-                    height: SCREEN_HEIGHT,
+                    width: windowWidth,
+                    height: windowHeight,
                     justifyContent: "center",
                     alignItems: "center",
                     zIndex: 999,
@@ -1437,8 +1615,8 @@ export default function HeroPickerScreen() {
                     loop={false}
                     resizeMode="cover"
                     style={{
-                      width: SCREEN_WIDTH * 1.4,
-                      height: SCREEN_WIDTH * 1.4,
+                      width: windowWidth * 1.4,
+                      height: windowWidth * 1.4,
                     }}
                   />
                 </View>
@@ -1458,8 +1636,8 @@ export default function HeroPickerScreen() {
                   <View
                     style={{
                       position: "absolute",
-                      top: insets.top + SCREEN_TOP_BAR_TOP_GAP,
-                      left: SCREEN_TOP_BAR_GUTTER,
+                      top: insets.top + sz(SCREEN_TOP_BAR_TOP_GAP),
+                      left: sz(SCREEN_TOP_BAR_GUTTER),
                       zIndex: 30,
                     }}
                   >
@@ -1474,8 +1652,8 @@ export default function HeroPickerScreen() {
                   <View
                     style={{
                       position: "absolute",
-                      top: insets.top + SCREEN_TOP_BAR_TOP_GAP,
-                      right: SCREEN_TOP_BAR_GUTTER,
+                      top: insets.top + sz(SCREEN_TOP_BAR_TOP_GAP),
+                      right: sz(SCREEN_TOP_BAR_GUTTER),
                       zIndex: 30,
                     }}
                   >
@@ -1519,164 +1697,75 @@ export default function HeroPickerScreen() {
                   flex: 1,
                   width: "100%",
                   position: "relative",
-                  paddingHorizontal: 16,
-                  ...(isTablet ? { maxWidth: 560, alignSelf: "center" } : {}),
+                  paddingHorizontal: sz(16),
+                  ...(isTablet ? { maxWidth: "88%", alignSelf: "center" } : {}),
+                  ...(isLandscapeHero
+                    ? {
+                        // Info pane on the left, hero stage on the right flush with
+                        // the right edge; the info ends exactly where the stage starts.
+                        maxWidth: windowWidth,
+                        alignSelf: "stretch" as const,
+                        paddingHorizontal: 0,
+                        paddingLeft: sz(32),
+                        flexDirection: "row" as const,
+                        gap: 0,
+                      }
+                    : {}),
                 }}
               >
-                <View
-                  pointerEvents="box-none"
-                  style={{
-                    zIndex: 20,
-                    opacity:
-                      isNaming || selected || onlineHeroClaimLoading ? 0 : 1,
-                  }}
-                >
-                  <HeroPickerHeader />
-                </View>
-                <View
-                  style={{
-                    marginTop: titleToHeroGapPx,
-                    flex: 1,
-                    minHeight: 0,
-                    overflow: "visible",
-                    zIndex: 15,
-                    position: "relative",
-                  }}
-                >
-                  <View
-                    pointerEvents="none"
-                    style={{
-                      position: "absolute",
-                      left: -16,
-                      right: -16,
-                      bottom: bottomArtBottomPx,
-                      height: `${Math.round(HERO_PICKER_BOTTOM_ART_HEIGHT_RATIO * 102)}%`,
-                      zIndex: 0,
-                    }}
-                  >
-                    <AppImage
-                      source={game_images.heroPickerBottom}
-                      contentFit="cover"
+                {isLandscapeHero ? (
+                  <>
+                    {/* Landscape iPad: name plate, input and actions on the LEFT. The footer
+                        stays at the bottom so the keyboard lift still clears it. */}
+                    <View
                       style={{
-                        width: "100%",
-                        height: "100%",
-                        opacity: isNameInputFocused ? 0 : 1,
-                      }}
-                    />
-                  </View>
-                  <HeroStage
-                    key={displayHero.id}
-                    hero={shownHero}
-                    heroScale={heroScale}
-                    imageRef={stageImageRef}
-                    imageHidden={!!celebration}
-                    opacity={opacity}
-                    translateX={translateX}
-                    selected={selected || isNaming}
-                    panResponder={
-                      !isNaming && !selected ? panResponder : undefined
-                    }
-                    canInteract={
-                      !isNaming &&
-                      !selected &&
-                      !isAnimating &&
-                      !onlineHeroClaimLoading &&
-                      availableHeroes.length > 1
-                    }
-                    previewing={previewing}
-                    onPrev={onPrev}
-                    onNext={onNext}
-                    leftArrowAnim={leftArrowAnim}
-                    rightArrowAnim={rightArrowAnim}
-                    styles={styles}
-                    // Outfits: only for a hero with skins, before it is picked.
-                    outfitButton={
-                      heroSkins.length > 0 && !lockedHero && !selected && !isNaming ? (
-                        <OutfitToggle
-                          index={outfitIndex}
-                          total={heroSkins.length + 1}
-                          locked={!shownHero.unlocked}
-                          onPress={cycleOutfit}
-                        />
-                      ) : undefined
-                    }
-                  />
-                </View>
-
-                <View
-                  style={{
-                    marginTop: heroToFooterGapPx,
-                    paddingBottom: footerBottomPad,
-                    zIndex: 25,
-                    alignItems: "center",
-                    width: "100%",
-                    position: "relative",
-                  }}
-                >
-                  {selected && quoteMode === "final" ? (
-                    <Animated.View
-                      pointerEvents="auto"
-                      style={{
-                        position: "absolute",
-                        left: 16,
-                        right: 16,
-                        bottom: footerBottomPad,
-                        zIndex: 26,
-                        opacity: skipOpacity,
-                        transform: [
-                          {
-                            translateY: Animated.add(
-                              skipTranslateY,
-                              footerTranslateY,
-                            ),
-                          },
-                          { scale: skipScale },
-                          { translateY: 6 },
-                        ],
+                        flex: 1,
+                        minWidth: 0,
+                        justifyContent: "space-between",
                       }}
                     >
-                      <Pressable
-                        accessibilityRole="button"
-                        onPress={onSkip}
-                        hitSlop={{ top: 18, right: 28, bottom: 18, left: 28 }}
-                        style={({ pressed }) => [
-                          staticStyles.skipTextBtn,
-                          pressed && staticStyles.skipTextBtnPressed,
-                        ]}
-                      >
-                        <CustomText
-                          variant="p"
-                          className="text-center font-semibold"
-                        >
-                          {t("hero_picker_skip")}
-                        </CustomText>
-                      </Pressable>
-                    </Animated.View>
-                  ) : null}
-                  <HeroPickerFooter
-                    hero={shownHero}
-                    isNaming={isNaming}
-                    playerName={playerName}
-                    disabled={
-                      selected || claimSubmitting || onlineHeroClaimLoading
-                    }
-                    inputRef={nameInputRef}
-                    onChangeName={(v) => setPlayerName(v)}
-                    onConfirm={isNaming ? onConfirmName : handleFooterConfirm}
-                    styles={styles}
-                    style={{
-                      opacity: selected ? 0 : 1,
-                      pointerEvents: selected ? "none" : "auto",
-                      width: "100%",
-                    }}
-                    keyboardLiftStyle={{
-                      transform: [{ translateY: footerTranslateY }],
-                    }}
-                    onInputPress={() => setNameKeyboardVisible(true)}
-                    onInputFocus={() => setIsNameInputFocused(true)}
-                    onInputBlur={() => setIsNameInputFocused(false)}
-                  />
-                </View>
+                      <View style={{ alignSelf: "center", transform: [{ scale: 1.25 }], marginTop: sz(24) }}>
+                        {heroHeaderNode}
+                      </View>
+                      {/* The hero's round avatar between the title and the name. */}
+                      <View style={{ alignItems: "center" }}>
+                        <AppImage
+                          source={
+                            (shownHero.profileImage ?? shownHero.main_image) as any
+                          }
+                          contentFit="contain"
+                          style={{
+                            width: sz(156),
+                            height: sz(156),
+                          }}
+                        />
+                      </View>
+                      {heroFooterNode}
+                    </View>
+                    {/* ... hero stage on the RIGHT, flush with the right edge. */}
+                    <View
+                      // Smaller than the full pane (a narrower pane, the hero
+                      // scales with it); the stage reaches down to the bottom edge.
+                      // 50/50 with the info pane; the stage reaches the bottom edge.
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        justifyContent: "flex-end",
+                      }}
+                      onLayout={(e) =>
+                        setStagePaneW(e.nativeEvent.layout.width)
+                      }
+                    >
+                      {heroStageNode}
+                    </View>
+                  </>
+                ) : (
+                  <>
+                    {heroHeaderNode}
+                    {heroStageNode}
+                    {heroFooterNode}
+                  </>
+                )}
               </View>
               {onlineHeroClaimLoading ? (
                 <View
@@ -1764,7 +1853,7 @@ export default function HeroPickerScreen() {
   );
 }
 
-const staticStyles = StyleSheet.create({
+const baseStaticStyles = StyleSheet.create({
   skipTextBtn: {
     alignSelf: "center",
     minWidth: 116,

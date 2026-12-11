@@ -14,6 +14,7 @@ import DmTargetCard from "../components/DmTargetCard";
 import { DM_TIMING, DM_UI, getDmDialSize } from "../dm.constants";
 import { formatSeconds } from "../dmFormat";
 import { useStopwatch } from "../useStopwatch";
+import { createScaledStyles } from "../../../../utils/scale";
 
 type Props = {
   playerName: string;
@@ -123,12 +124,14 @@ export default function DmStopwatchPhase({
           </CustomText>
         )
       }
+      left={
+        <DmTargetCard
+          targetMs={targetMs}
+          size="compact"
+          badge={blind ? t("deathmatch_blind_badge") : undefined}
+        />
+      }
     >
-      <DmTargetCard
-        targetMs={targetMs}
-        size="compact"
-        badge={blind ? t("deathmatch_blind_badge") : undefined}
-      />
       <View style={styles.dialArea}>
         <DmDial
           size={getDmDialSize(width, height)}
@@ -185,12 +188,14 @@ export function DmWatchingPhase({
             })
           : undefined
       }
+      left={
+        <DmTargetCard
+          targetMs={targetMs}
+          size="compact"
+          badge={blind ? t("deathmatch_blind_badge") : undefined}
+        />
+      }
     >
-      <DmTargetCard
-        targetMs={targetMs}
-        size="compact"
-        badge={blind ? t("deathmatch_blind_badge") : undefined}
-      />
       <View style={styles.dialArea}>
         <DmDial
           size={getDmDialSize(width, height)}
@@ -220,7 +225,7 @@ export function DmWatchingPhase({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   dialArea: {
     flex: 1,
     alignItems: "center",

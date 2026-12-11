@@ -3,7 +3,7 @@ import { resolvePlayerHero } from "../../game/resolvePlayerHero";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
-  Dimensions,
+  useWindowDimensions,
   Easing,
   ImageBackground,
   Platform,
@@ -48,8 +48,8 @@ const OVERLAP_RATIO = 1 / 3;
 const WIN_SLOW_FACTOR = 2;
 import { HEART_EMPTY_URI, HEART_FULL_URI } from "../../constants/heartImages";
 import type { ScrollViewInstance } from "react-native";
+import { createScaledStyles, useScale, scaleOnce } from "../../utils/scale";
 
-const { width: SCREEN_W } = Dimensions.get("window");
 const MINUS_ONE_LIVE_URI =
   "https://pub-ec31b9c7bbbc404ebb58e9011a72c729.r2.dev/images/gallery/b358fa09-3908-4736-9bd5-18a01c7b0e2a--1live.webp";
 const X_PART_1_URI =
@@ -63,6 +63,9 @@ const FOCUS_BLUR_IN_MS = 560;
 const FOCUS_BLUR_OUT_MS = 620;
 const FOCUS_SPOTLIGHT_SCALE = 1.14;
 const CENTER_FOCUS_SLOT_HEIGHT = 320;
+/** Landscape tablet: grid tiles are always fully shown (no entrance animation). */
+const LS_ONE = new Animated.Value(1);
+const LS_ZERO = new Animated.Value(0);
 const WINNER_BG_URI =
   "https://pub-ec31b9c7bbbc404ebb58e9011a72c729.r2.dev/images/gallery/3a93c0b5-d3f5-4f42-a996-6c58992cc8ae-IMG_4043.webp";
 const WINNER_TEXT_URI =
@@ -438,7 +441,21 @@ const LivesRevealScreen = () => {
     ]).start();
   }, [canContinue, ctaOp, ctaY]);
 
-  const containerWidth = Math.min(SCREEN_W - 32, 380);
+  const { sz } = useScale();
+  const { width: SCREEN_W, height: SCREEN_H } = useWindowDimensions();
+  // Landscape iPad: size the avatar grid from the short side so the hearts and
+  // every avatar fit (not from the width or the scale alone). Phones unchanged.
+  const landscapeTablet =
+    Math.min(SCREEN_W, SCREEN_H) >= 768 && SCREEN_W > SCREEN_H;
+  const landscapeRef = useRef(landscapeTablet);
+  landscapeRef.current = landscapeTablet;
+  const [slotSize, setSlotSize] = useState({ w: 0, h: 0 });
+  const [rightSize, setRightSize] = useState({ w: 0, h: 0 });
+  const containerWidth = Math.min(
+    SCREEN_W - sz(32),
+    sz(380),
+    landscapeTablet ? Math.round(SCREEN_H * 0.5) : Infinity,
+  );
 
   const roundOutcome = useMemo(
     () => getRoundOutcome(votes, oddOneId, players, lives, maxLives),
@@ -1003,8 +1020,9 @@ const LivesRevealScreen = () => {
     playersUi.forEach((p, idx) => {
       const v = gridItemAnimsRef.current[p.id];
       const slide = gridSlideRef.current[p.id];
-      if (v) v.setValue(0);
-      if (slide) slide.setValue(idx % 2 === 0 ? -1 : 1);
+      const isLs = landscapeRef.current;
+      if (v) v.setValue(isLs ? 1 : 0);
+      if (slide) slide.setValue(isLs ? 0 : idx % 2 === 0 ? -1 : 1);
     });
 
     Animated.parallel([
@@ -1084,7 +1102,8 @@ const LivesRevealScreen = () => {
     playersUi.forEach((p, i) => {
       animById[p.id] = cardAnims[i];
     });
-    for (let r = 0; r < staggeredGridRows.length; r++) {
+    // Landscape tablet: every tile is already on screen, nothing to stagger in.
+    for (let r = 0; !landscapeRef.current && r < staggeredGridRows.length; r++) {
       const rowY = gridRowYRef.current[r];
       if (r > 0 && rowY !== undefined) {
         gridScrollRef.current?.scrollTo({
@@ -1597,53 +1616,10 @@ const LivesRevealScreen = () => {
     outputRange: [1, 1.045],
   });
 
-  return (
-    <SafeAreaView className="flex-1 bg-primary-700" edges={["right", "left"]}>
-      <View style={styles.bg}>
-        {/* Focus phase background (life loss — purple/orange stage) */}
-        <Animated.View style={[StyleSheet.absoluteFill, { opacity: bgActionOp }]}>
-          <ImageBackground
-            source={{ uri: LIVES_REVEAL_STANDINGS_BG_URI }}
-            style={StyleSheet.absoluteFill}
-            resizeMode="cover"
-          />
-        </Animated.View>
 
-        {/* Grid phase background (standings — red radial burst) */}
-        <Animated.View
-          style={[StyleSheet.absoluteFill, { opacity: bgStandingsOp }]}
-        >
-          <ImageBackground
-            source={{ uri: LIVES_REVEAL_ACTION_BG_URI }}
-            style={StyleSheet.absoluteFill}
-            resizeMode="cover"
-          />
-        </Animated.View>
-
-        {showGameOver && (
-          <ImageBackground
-            source={{ uri: WINNER_BG_URI }}
-            style={StyleSheet.absoluteFill}
-            resizeMode="cover"
-          />
-        )}
-
-        <BlurView
-          intensity={20}
-          tint="dark"
-          style={StyleSheet.absoluteFill}
-          pointerEvents="none"
-        />
-
-        {!showGameOver && (
-          <ScrollView
-            ref={gridScrollRef}
-            contentContainerStyle={styles.scrollContent}
-            showsVerticalScrollIndicator={false}
-            bounces
-          >
-            <View style={[styles.content, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 140 }]}>
-              {/* ── FOCUS HEADER ─────────────────────────────────────────── */}
+  /* Landscape tablet: shared pieces of the two-pane layout. */
+  const renderHeaders = () => (
+    <>
               {phase === "focus" && (
                 <Animated.View
                   style={[
@@ -1729,85 +1705,15 @@ const LivesRevealScreen = () => {
                   </Animated.View>
                 </Animated.View>
               )}
+    </>
+  );
 
-              {phase === "focus" && centerPlayer && (
-                <View style={styles.centerFocusSlot} />
-              )}
-
-              {phase === "focus" && waitingOthers.length > 0 && (
-                <View style={[styles.othersWrap, { width: containerWidth }]}>
-                  <CustomText variant="p-xsmall" style={styles.othersLabel}>
-                    {t("lives_reveal_waiting")}
-                  </CustomText>
-                  {focusRows.map((row, rowIdx) => {
-                    const avatarSize = calcAvatarSize(row.length, containerWidth);
-                    const overlap = avatarSize * OVERLAP_RATIO;
-
-                    return (
-                      <View
-                        key={`row-${rowIdx}`}
-                        style={[styles.rowCenter, { width: containerWidth }]}
-                      >
-                        {row.map((p, idx) => {
-                          const otherAnim =
-                            focusOtherAnimsRef.current[p.id] ??
-                            new Animated.Value(1);
-                          return (
-                            <Animated.View
-                              key={p.id}
-                              style={{
-                                marginLeft: idx === 0 ? 0 : -overlap,
-                                width: avatarSize,
-                                height: avatarSize,
-                                borderRadius: avatarSize / 2,
-                                overflow: "hidden",
-                                zIndex: row.length - idx,
-                                borderWidth: 2,
-                                borderColor: "rgba(255,200,80,0.45)",
-                                opacity: otherAnim,
-                                transform: [
-                                  {
-                                    scale: otherAnim.interpolate({
-                                      inputRange: [0, 1],
-                                      outputRange: [0.6, 1],
-                                    }),
-                                  },
-                                  {
-                                    translateY: otherAnim.interpolate({
-                                      inputRange: [0, 1],
-                                      outputRange: [12, 0],
-                                    }),
-                                  },
-                                ],
-                              }}
-                            >
-                              {p.image && (
-                                <AppImage
-                                  source={p.image}
-                                  contentFit="cover"
-                                  style={{ width: "100%", height: "100%" }}
-                                />
-                              )}
-                            </Animated.View>
-                          );
-                        })}
-                      </View>
-                    );
-                  })}
-                </View>
-              )}
-
-              {phase === "grid" && (
-                <Animated.View
-                  onLayout={(e) => {
-                    gridWrapYRef.current = e.nativeEvent.layout.y;
-                  }}
-                  style={[
-                    styles.gridWrap,
-                    { width: containerWidth, opacity: gridHeaderOp },
-                  ]}
-                >
-                  {staggeredGridRows.map((row, rowIdx) => (
+  const renderGridRow = (
+    row: { players: PlayerUi[]; centered: boolean },
+    rowIdx: number,
+    gridW: number,
+    cardW?: number,
+  ) => (
                     <View
                       key={`grid-row-${rowIdx}`}
                       onLayout={(e) => {
@@ -1820,10 +1726,10 @@ const LivesRevealScreen = () => {
                     >
                       {row.players.map((p) => {
                         const v =
-                          gridItemAnimsRef.current[p.id] ??
+                          (landscapeTablet ? LS_ONE : gridItemAnimsRef.current[p.id]) ??
                           new Animated.Value(1);
                         const slide =
-                          gridSlideRef.current[p.id] ?? new Animated.Value(0);
+                          (landscapeTablet ? LS_ZERO : gridSlideRef.current[p.id]) ?? new Animated.Value(0);
                         const shake =
                           deathShakeRef.current[p.id] ?? new Animated.Value(0);
                         const gray =
@@ -1836,15 +1742,15 @@ const LivesRevealScreen = () => {
                           (displayLives[p.id] ?? 0) <= 0 ||
                           deadIds.includes(p.id);
                         const cardWidth =
-                          row.players.length === 1
-                            ? containerWidth * 0.52
-                            : (containerWidth - 12) / 2;
+ cardW ??
+ (row.players.length === 1 ? gridW * 0.52 : (gridW - 12) / 2);
 
                         return (
                           <Animated.View
                             key={p.id}
                             style={[
                               styles.gridCell,
+ landscapeTablet && phase === "focus" && p.id === activeCenterId && styles.gridCellFocus,
                               {
                                 width: cardWidth,
                                 opacity: v,
@@ -1978,67 +1884,21 @@ const LivesRevealScreen = () => {
                         );
                       })}
                     </View>
-                  ))}
-                </Animated.View>
-              )}
-            </View>
-          </ScrollView>
-        )}
+  );
 
-        {phase === "focus" && !showGameOver && (
-          <Animated.View
-            pointerEvents="none"
-            style={[styles.bgBlurOverlay, { opacity: Animated.multiply(bgBlurOpacity, skipFadeOp) }]}
-          >
-            {Platform.OS === "web" ? (
-              <View style={styles.bgBlurWebFallback} />
-            ) : (
-              <>
-                <BlurView intensity={52} tint="dark" style={StyleSheet.absoluteFill} />
-                <View style={styles.bgBlurTint} />
-              </>
-            )}
-          </Animated.View>
-        )}
-
-        {phase === "focus" && !showGameOver && centerPlayer && (
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.centerFocusOverlay,
-              { paddingTop: insets.top + 118 },
-              {
-                opacity: Animated.multiply(centerFade, skipFadeOp),
-                transform: [
-                  { translateX: centerShakeX },
-                  {
-                    translateX: centerDeathShakeX.interpolate({
-                      inputRange: [0, 0.16, 0.32, 0.48, 0.64, 0.8, 1],
-                      outputRange: [0, -12, 12, -10, 10, -5, 0],
-                    }),
-                  },
-                  { translateX: centerJumpX },
-                  { translateY: centerJumpY },
-                  {
-                    scale: Animated.multiply(centerScale, focusSpotlightScale),
-                  },
-                ],
-              },
-            ]}
-          >
-            <View style={styles.centerBlock}>
-              {renderHeartsPlate(
-                centerLives,
-                centerPlayer.id,
-                "center",
-                centerDeadId === centerPlayer.id || centerLives <= 0,
-              )}
-
-              <View style={styles.centerSpotlightWrap}>
+  const renderCenterBlock = () => {
+    if (!centerPlayer) return null;
+    const base = Math.max(sz(120), Math.min(slotSize.w, slotSize.h));
+    const ls = landscapeTablet
+      ? { wrap: base * 0.9, ring: base * 0.84, img: base * 0.74 }
+      : null;
+    const spotlightEl = (
+              <View style={[styles.centerSpotlightWrap, ls && { width: ls.wrap, height: ls.wrap }]}>
                 <Animated.View
                   pointerEvents="none"
                   style={[
                     styles.spotlightRing,
+ ls && { width: ls.ring },
                     {
                       opacity: spotlightPulse.interpolate({
                         inputRange: [0, 1],
@@ -2055,7 +1915,7 @@ const LivesRevealScreen = () => {
                     },
                   ]}
                 />
-                <View style={styles.centerImageWrap}>
+                <View style={[styles.centerImageWrap, ls && { width: ls.img }]}>
                   {centerPlayer.image && (
                     <AppImage
                       source={centerPlayer.image}
@@ -2123,6 +1983,38 @@ const LivesRevealScreen = () => {
                   </Animated.View>
                 </View>
               </View>
+    );
+    return (
+            <View style={[styles.centerBlock, ls && { flex: 1 }]}>
+              {renderHeartsPlate(
+                centerLives,
+                centerPlayer.id,
+                "center",
+                centerDeadId === centerPlayer.id || centerLives <= 0,
+              )}
+
+        {ls ? (
+          <View
+            style={{
+              flex: 1,
+              width: "100%",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+            onLayout={(e) => {
+              const { width, height } = e.nativeEvent.layout;
+              setSlotSize((prev) =>
+                prev.w === width && prev.h === height
+                  ? prev
+                  : { w: width, h: height },
+              );
+            }}
+          >
+            {spotlightEl}
+          </View>
+        ) : (
+          spotlightEl
+        )}
 
               <Animated.View
                 style={[
@@ -2162,6 +2054,306 @@ const LivesRevealScreen = () => {
                 </LinearGradient>
               </View>
             </View>
+    );
+  };
+
+  const renderLandscape = () => {
+    const gap = sz(12);
+    const pad = sz(8);
+    const byW = Math.max(sz(80), (rightSize.w - 2 * pad - gap) / 2 - 1);
+    // Every row of players fits the pane (no player cut off at the bottom).
+    const rows = Math.max(1, staggeredGridRows.length);
+    const byH =
+      rightSize.h > 0
+        ? (rightSize.h - 2 * pad - sz(14) * (rows - 1)) / rows - sz(80)
+        : byW;
+    const cardW = Math.floor(Math.max(sz(80), Math.min(byW, byH)));
+    const gridW = cardW * 2 + gap;
+    return (
+      <View
+        style={{
+          flex: 1,
+          alignItems: "center",
+          paddingTop: insets.top + sz(12),
+          paddingBottom: insets.bottom + sz(96),
+        }}
+      >
+        <View
+          style={{ flex: 1, width: "94%", flexDirection: "row", gap: sz(24) }}
+        >
+          {/* LEFT: the focused player */}
+          <View style={{ flex: 0.45, alignItems: "center" }}>
+            {renderHeaders()}
+            {centerPlayer && (
+              <Animated.View
+                pointerEvents="none"
+                style={{
+                  flex: 1,
+                  width: "100%",
+                  opacity:
+                    phase === "focus"
+                      ? Animated.multiply(centerFade, skipFadeOp)
+                      : centerFade,
+                  transform: [
+                    { translateX: centerShakeX },
+                    {
+                      translateX: centerDeathShakeX.interpolate({
+                        inputRange: [0, 0.16, 0.32, 0.48, 0.64, 0.8, 1],
+                        outputRange: [0, -12, 12, -10, 10, -5, 0],
+                      }),
+                    },
+                    { translateX: centerJumpX },
+                    { translateY: centerJumpY },
+                    { scale: Animated.multiply(centerScale, focusSpotlightScale) },
+                  ],
+                }}
+              >
+                {renderCenterBlock()}
+              </Animated.View>
+            )}
+          </View>
+
+          {/* RIGHT: everyone */}
+          <View
+            style={{ flex: 0.55 }}
+            onLayout={(e) => {
+              const { width, height } = e.nativeEvent.layout;
+              setRightSize((prev) =>
+                prev.w === width && prev.h === height
+                  ? prev
+                  : { w: width, h: height },
+              );
+            }}
+          >
+            <ScrollView
+              ref={gridScrollRef}
+              style={{ flex: 1 }}
+              contentContainerStyle={{
+                flexGrow: 1,
+                alignItems: "center",
+                justifyContent: "center",
+                paddingVertical: pad,
+              }}
+              showsVerticalScrollIndicator={false}
+              bounces
+            >
+              <Animated.View
+                onLayout={(e) => {
+                  gridWrapYRef.current = e.nativeEvent.layout.y;
+                }}
+                // Dimmed while the left pane has the focus (no hard-edged overlay box).
+                style={[
+                  styles.gridWrap,
+                  {
+                    width: gridW,
+                    opacity: bgBlurOpacity.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [1, 0.6],
+                    }),
+                  },
+                ]}
+              >
+                {staggeredGridRows.map((row, rowIdx) =>
+                  renderGridRow(row, rowIdx, gridW, cardW),
+                )}
+              </Animated.View>
+            </ScrollView>
+          </View>
+        </View>
+      </View>
+    );
+  };
+
+  /* Landscape: keep the focused player's row in view in the right pane. */
+  useEffect(() => {
+    if (!landscapeTablet || phase !== "focus" || !activeCenterId) return;
+    const idx = playersUi.findIndex((p) => p.id === activeCenterId);
+    if (idx < 0) return;
+    const rowY = gridRowYRef.current[Math.floor(idx / 2)];
+    if (rowY === undefined) return;
+    gridScrollRef.current?.scrollTo({
+      y: Math.max(0, gridWrapYRef.current + rowY - sz(8)),
+      animated: true,
+    });
+  }, [activeCenterId, landscapeTablet, phase, playersUi, rightSize.w, rightSize.h, sz]);
+
+  return (
+    <SafeAreaView className="flex-1 bg-primary-700" edges={["right", "left"]}>
+      <View style={styles.bg}>
+        {/* Focus phase background (life loss — purple/orange stage) */}
+        <Animated.View style={[StyleSheet.absoluteFill, { opacity: bgActionOp }]}>
+          <ImageBackground
+            source={{ uri: LIVES_REVEAL_STANDINGS_BG_URI }}
+            style={StyleSheet.absoluteFill}
+            resizeMode="cover"
+          />
+        </Animated.View>
+
+        {/* Grid phase background (standings — red radial burst) */}
+        <Animated.View
+          style={[StyleSheet.absoluteFill, { opacity: bgStandingsOp }]}
+        >
+          <ImageBackground
+            source={{ uri: LIVES_REVEAL_ACTION_BG_URI }}
+            style={StyleSheet.absoluteFill}
+            resizeMode="cover"
+          />
+        </Animated.View>
+
+        {showGameOver && (
+          <ImageBackground
+            source={{ uri: WINNER_BG_URI }}
+            style={StyleSheet.absoluteFill}
+            resizeMode="cover"
+          />
+        )}
+
+        <BlurView
+          intensity={20}
+          tint="dark"
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
+
+        {!showGameOver && !landscapeTablet && (
+          <ScrollView
+            ref={gridScrollRef}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+            bounces
+          >
+            <View style={[styles.content, { paddingTop: insets.top + scaleOnce(16), paddingBottom: insets.bottom + scaleOnce(140) }]}>
+              {renderHeaders()}
+
+              {phase === "focus" && centerPlayer && (
+                <View style={styles.centerFocusSlot} />
+              )}
+
+              {phase === "focus" && waitingOthers.length > 0 && (
+                <View style={[styles.othersWrap, { width: containerWidth }]}>
+                  <CustomText variant="p-xsmall" style={styles.othersLabel}>
+                    {t("lives_reveal_waiting")}
+                  </CustomText>
+                  {focusRows.map((row, rowIdx) => {
+                    const avatarSize = calcAvatarSize(row.length, containerWidth);
+                    const overlap = avatarSize * OVERLAP_RATIO;
+
+                    return (
+                      <View
+                        key={`row-${rowIdx}`}
+                        style={[styles.rowCenter, { width: containerWidth }]}
+                      >
+                        {row.map((p, idx) => {
+                          const otherAnim =
+                            focusOtherAnimsRef.current[p.id] ??
+                            new Animated.Value(1);
+                          return (
+                            <Animated.View
+                              key={p.id}
+                              style={{
+                                marginLeft: idx === 0 ? 0 : -overlap,
+                                width: avatarSize,
+                                height: avatarSize,
+                                borderRadius: avatarSize / 2,
+                                overflow: "hidden",
+                                zIndex: row.length - idx,
+                                borderWidth: 2,
+                                borderColor: "rgba(255,200,80,0.45)",
+                                opacity: otherAnim,
+                                transform: [
+                                  {
+                                    scale: otherAnim.interpolate({
+                                      inputRange: [0, 1],
+                                      outputRange: [0.6, 1],
+                                    }),
+                                  },
+                                  {
+                                    translateY: otherAnim.interpolate({
+                                      inputRange: [0, 1],
+                                      outputRange: [12, 0],
+                                    }),
+                                  },
+                                ],
+                              }}
+                            >
+                              {p.image && (
+                                <AppImage
+                                  source={p.image}
+                                  contentFit="cover"
+                                  style={{ width: "100%", height: "100%" }}
+                                />
+                              )}
+                            </Animated.View>
+                          );
+                        })}
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+
+              {phase === "grid" && (
+                <Animated.View
+                  onLayout={(e) => {
+                    gridWrapYRef.current = e.nativeEvent.layout.y;
+                  }}
+                  style={[
+                    styles.gridWrap,
+                    { width: containerWidth, opacity: gridHeaderOp },
+                  ]}
+                >
+                  {staggeredGridRows.map((row, rowIdx) =>
+                    renderGridRow(row, rowIdx, containerWidth),
+                  )}
+                </Animated.View>
+              )}
+            </View>
+          </ScrollView>
+        )}
+        {!showGameOver && landscapeTablet && renderLandscape()}
+
+        {phase === "focus" && !showGameOver && !landscapeTablet && (
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.bgBlurOverlay, { opacity: Animated.multiply(bgBlurOpacity, skipFadeOp) }]}
+          >
+            {Platform.OS === "web" ? (
+              <View style={styles.bgBlurWebFallback} />
+            ) : (
+              <>
+                <BlurView intensity={52} tint="dark" style={StyleSheet.absoluteFill} />
+                <View style={styles.bgBlurTint} />
+              </>
+            )}
+          </Animated.View>
+        )}
+
+        {phase === "focus" && !showGameOver && !landscapeTablet && centerPlayer && (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.centerFocusOverlay,
+              { paddingTop: insets.top + scaleOnce(118) },
+              {
+                opacity: Animated.multiply(centerFade, skipFadeOp),
+                transform: [
+                  { translateX: centerShakeX },
+                  {
+                    translateX: centerDeathShakeX.interpolate({
+                      inputRange: [0, 0.16, 0.32, 0.48, 0.64, 0.8, 1],
+                      outputRange: [0, -12, 12, -10, 10, -5, 0],
+                    }),
+                  },
+                  { translateX: centerJumpX },
+                  { translateY: centerJumpY },
+                  {
+                    scale: Animated.multiply(centerScale, focusSpotlightScale),
+                  },
+                ],
+              },
+            ]}
+          >
+            {renderCenterBlock()}
           </Animated.View>
         )}
 
@@ -2282,7 +2474,7 @@ const LivesRevealScreen = () => {
             style={[
               styles.ctaWrap,
               {
-                paddingBottom: insets.bottom + 12,
+                paddingBottom: insets.bottom + scaleOnce(12),
                 opacity: canContinue ? ctaOp : 0,
                 transform: [{ translateY: canContinue ? ctaY : 24 }],
               },
@@ -2332,7 +2524,7 @@ const GRID_ROW_SCROLL_TOP = 150;
 const GRID_ROW_SCROLL_MS = 420;
 const GRID_CARD_GAP_MS = 90;
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   bg: { flex: 1 },
   bgBlurOverlay: {
     ...StyleSheet.absoluteFill,
@@ -2563,6 +2755,12 @@ const styles = StyleSheet.create({
   },
   gridRowCentered: {
     justifyContent: "center",
+  },
+  gridCellFocus: {
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: "rgba(255,120,80,0.7)",
+    backgroundColor: "rgba(255,200,80,0.12)",
   },
   gridCell: {
     alignItems: "center",

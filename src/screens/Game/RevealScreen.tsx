@@ -8,7 +8,6 @@ import {
   Animated,
   Easing,
   ImageSourcePropType,
-  Dimensions,
   useWindowDimensions,
 } from "react-native";
 import AppImage from "../../components/AppImage";
@@ -38,20 +37,26 @@ import {
 } from "../../utils/revealQuotes";
 import AudioManager from "../../utils/audioManager";
 import RevealAmbienceOverlay from "../../components/game/RevealAmbienceOverlay";
+import { createScaledStyles, useScale } from "../../utils/scale";
 
 type Nav = StackNavigationProp<GameStackParamList, "Reveal">;
-const SCREEN_HEIGHT = Dimensions.get("window").height;
 const TOP_TITLE_MARGIN_TOP = 40;
 const TOP_TITLE_HEIGHT = 240;
-const TITLE_TARGET_OFFSET_Y =
-  TOP_TITLE_MARGIN_TOP + TOP_TITLE_HEIGHT / 2 - SCREEN_HEIGHT / 2;
+const titleTargetOffsetY = (screenHeight: number) =>
+  TOP_TITLE_MARGIN_TOP + TOP_TITLE_HEIGHT / 2 - screenHeight / 2;
 
 const RevealScreen = () => {
   const { t } = useTranslation();
   const navigation = useNavigation<Nav>();
   usePreventBack();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const isTablet = windowWidth >= 768 && windowWidth > windowHeight;
+  const { sz } = useScale();
+  const isTablet = Math.min(windowWidth, windowHeight) >= 768;
+  const isLandscapeTablet = isTablet && windowWidth > windowHeight;
+  /** Landscape iPad: title, question and button in the left half, the hero in the right half. */
+  const leftHalf = isLandscapeTablet
+    ? ({ width: "50%", alignSelf: "flex-start" } as const)
+    : null;
   const animatedTitleScale = useRef(new Animated.Value(50)).current;
   const animatedTitleTranslateY = useRef(new Animated.Value(0)).current;
   const animatedTitleRotate = useRef(new Animated.Value(0)).current;
@@ -219,7 +224,7 @@ const RevealScreen = () => {
       Animated.parallel([
         // Spring slam to top
         Animated.spring(animatedTitleTranslateY, {
-          toValue: TITLE_TARGET_OFFSET_Y,
+          toValue: titleTargetOffsetY(windowHeight),
           speed: 26,
           bounciness: 4,
           useNativeDriver: true,
@@ -625,8 +630,8 @@ const RevealScreen = () => {
   /* -------------------------------------------------------------------------- */
 
   const backgroundImage = impostorLost
-    ? (isTablet ? backgrounds.bg030t : backgrounds.bg030)
-    : (isTablet ? backgrounds.bg029t : backgrounds.bg029);
+    ? (isLandscapeTablet ? backgrounds.bg030t : backgrounds.bg030)
+    : (isLandscapeTablet ? backgrounds.bg029t : backgrounds.bg029);
 
   const titleImage: ImageSourcePropType = useMemo(() => {
     const seed = `${revealVisualSeed}-title`;
@@ -791,6 +796,7 @@ const RevealScreen = () => {
         <Animated.View
           style={[
             styles.topTitleWrap,
+            leftHalf,
             {
               zIndex: 10,
               opacity: titleOpacity,
@@ -825,7 +831,7 @@ const RevealScreen = () => {
             zIndex: 996,
             top: TOP_TITLE_MARGIN_TOP,
             left: 0,
-            right: 0,
+            right: isLandscapeTablet ? "50%" : 0,
             height: TOP_TITLE_HEIGHT,
             alignItems: "center",
             justifyContent: "center",
@@ -854,7 +860,7 @@ const RevealScreen = () => {
             zIndex: 996,
             top: TOP_TITLE_MARGIN_TOP,
             left: 0,
-            right: 0,
+            right: isLandscapeTablet ? "50%" : 0,
             height: TOP_TITLE_HEIGHT,
             alignItems: "center",
             justifyContent: "center",
@@ -894,6 +900,7 @@ const RevealScreen = () => {
           <Animated.View
             style={[
               styles.topTitleWrap2,
+              isLandscapeTablet && { width: "50%" },
               {
                 zIndex: 999,
                 transform: [
@@ -927,7 +934,12 @@ const RevealScreen = () => {
         </View> */}
 
         {/* CHARACTER IMAGE */}
-        <View style={styles.characterWrap}>
+        <View
+          style={[
+            styles.characterWrap,
+            isLandscapeTablet && { left: "50%", width: "50%" },
+          ]}
+        >
           {characterImageSource && (
             <AppImage
               source={characterImageSource}
@@ -938,8 +950,15 @@ const RevealScreen = () => {
         </View>
 
         {/* QUESTION FRAME */}
-        <View style={styles.questionWrap}>
-          <View style={[{ paddingHorizontal: 40, width: "100%" }, isTablet && styles.tabletContentWrap]}>
+        <View style={[styles.questionWrap, leftHalf]}>
+          <View
+            style={[
+              { paddingHorizontal: sz(40), width: "100%" },
+              isTablet && styles.tabletContentWrap,
+              // Tablets: a wider plate (landscape: the whole left half).
+              isTablet && { maxWidth: isLandscapeTablet ? "100%" : "88%" },
+            ]}
+          >
             <Animated.View
               style={{
                 transform: [{ translateY: plateTranslateY }],
@@ -952,6 +971,8 @@ const RevealScreen = () => {
                 mode={impostorLost ? "dark" : "light"}
                 textVariant="h5-headline"
                 textColorOverride={impostorLost ? "#fff" : "#000"}
+                // Tablets: a bigger question.
+                textBoost={isTablet ? 12 : 0}
               />
             </Animated.View>
 
@@ -994,7 +1015,7 @@ export default RevealScreen;
 /* STYLES */
 /* -------------------------------------------------------------------------- */
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   bg: {
     flex: 1,
     justifyContent: "space-between",

@@ -2,6 +2,7 @@
 import React from "react";
 import { View, ImageBackground, StyleSheet } from "react-native";
 import CustomText from "../common/CustomText";
+import { createScaledStyles, scaleOnce } from "../../utils/scale";
 
 type Mode = "light" | "dark";
 
@@ -13,6 +14,8 @@ type Props = {
   background: any;
   textVariant?: "h5" | "h5-headline" | "h6-headline";
   textColorOverride?: string;
+  /** Extra size for the question text (and +1/3 of it for title/subtitle). Default 0. */
+  textBoost?: number;
 };
 
 const THEME = {
@@ -51,7 +54,9 @@ const QuestionPlate = ({
   mode = "light",
   textVariant = "h5",
   textColorOverride,
+  textBoost = 0,
 }: Props) => {
+  const smallBoost = Math.round(textBoost / 3);
   const theme = THEME[mode];
 
   return (
@@ -66,7 +71,7 @@ const QuestionPlate = ({
       <ImageBackground
         source={background}
         resizeMode="stretch"
-        imageStyle={{ borderRadius: 18 }}
+        imageStyle={{ borderRadius: scaleOnce(18) }}
         style={[
           styles.plate,
           {
@@ -82,7 +87,7 @@ const QuestionPlate = ({
               variant="p-small"
               className="text-center"
               textColor={theme.subText}
-              sizeDelta={2}
+              sizeDelta={2 + smallBoost}
               style={{ fontFamily: "Onest-SemiBold" }}
             >
               {title}
@@ -99,7 +104,7 @@ const QuestionPlate = ({
           className="text-center"
           textColor={textColorOverride ?? theme.text}
           allowWrap
-          sizeDelta={10}
+          sizeDelta={10 + textBoost}
           style={{ fontFamily: "SofiaSansExtraCondensed-SemiBold" }}
         >
           {text}
@@ -114,7 +119,7 @@ const QuestionPlate = ({
               variant="p-small"
               className="text-center"
               textColor={theme.subText}
-              sizeDelta={2}
+              sizeDelta={2 + smallBoost}
               style={{ fontFamily: "Onest-SemiBold" }}
             >
               {subtitle}
@@ -128,7 +133,7 @@ const QuestionPlate = ({
 
 export default QuestionPlate;
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   shadow: {
     shadowOpacity: 1,
     shadowRadius: 6,

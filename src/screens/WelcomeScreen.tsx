@@ -29,6 +29,7 @@ import { useAuthStore } from "../store/useUserStore";
 import { game_images } from "../../assets/images";
 import { trackPlayerSessionStarted } from "../api/analytics";
 import { useResponsive } from "../utils/responsive";
+import { useScale } from "../utils/scale";
 import CustomText from "../components/common/CustomText";
 import ScreenTopBar from "../components/common/ScreenTopBar";
 import { useUserSettingsSheet } from "../context/UserSettingsModalContext";
@@ -59,10 +60,14 @@ export default function WelcomeScreen() {
     windowWidth,
     isShortScreen,
     isTablet,
+    isLandscapeTablet,
   } = useResponsive();
+  const { sz } = useScale();
+  /** Content column: 420 on phones, scaled 480 on tablets. */
+  const columnMaxWidth = isTablet ? sz(480) : 420;
 
   /** ~P30 Pro and similar; when they can't stay on one row, stack diagonally. */
-  const buttonsVerticalGap = 10;
+  const buttonsVerticalGap = sz(10);
 
   const btnIconW = 72;
   const btnIconH = 56;
@@ -103,7 +108,7 @@ export default function WelcomeScreen() {
 
   const androidLangExtra = Platform.OS === "android" ? 36 : 0;
   const languageBarHeight =
-    100 + insets.bottom + (isShortScreen ? 56 : 0) + androidLangExtra;
+    sz(100) + insets.bottom + (isShortScreen ? 56 : 0) + androidLangExtra;
   const scrollMinH = Math.max(windowHeight - 24, 480);
 
   return (
@@ -111,7 +116,7 @@ export default function WelcomeScreen() {
       rootStyle={styles.root}
       backdrop={
         <ImageBackgroundWithLoadGate
-          source={isTablet ? backgrounds.bg023t : backgrounds.bg023}
+          source={isLandscapeTablet ? backgrounds.bg023t : backgrounds.bg023}
           style={StyleSheet.absoluteFill}
           resizeMode="cover"
         >
@@ -134,7 +139,7 @@ export default function WelcomeScreen() {
               flexGrow: 1,
               minHeight: scrollMinH,
               paddingHorizontal: horizontalPadding,
-              paddingBottom: languageBarHeight + 8,
+              paddingBottom: languageBarHeight + sz(8),
             }}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
@@ -174,10 +179,10 @@ export default function WelcomeScreen() {
             <View
               style={{
                 width: "100%",
-                maxWidth: isTablet ? 560 : 420,
+                maxWidth: columnMaxWidth,
                 alignSelf: "center",
-                paddingTop: 20,
-                paddingBottom: 64,
+                paddingTop: sz(20),
+                paddingBottom: sz(64),
               }}
             >
               <CustomButton
@@ -210,15 +215,15 @@ export default function WelcomeScreen() {
                 flexDirection: "row",
                 gap: buttonsVerticalGap,
                 width: "100%",
-                maxWidth: isTablet ? 560 : 420,
+                maxWidth: columnMaxWidth,
                 alignSelf: "center",
                 alignItems: "stretch",
-                marginTop: 16,
-                marginBottom: 8,
+                marginTop: sz(16),
+                marginBottom: sz(8),
               }}
             >
               <View
-                style={{ flex: 1, minWidth: 0, paddingTop: 8 }}
+                style={{ flex: 1, minWidth: 0, paddingTop: sz(8) }}
               >
                 <CustomButton
                   // Icon only; the name stays as the accessibility label.
@@ -227,7 +232,7 @@ export default function WelcomeScreen() {
                   iconNode={
                     <Ionicons
                       name="storefront"
-                      size={MENU_ICON_SIZE}
+                      size={sz(MENU_ICON_SIZE)}
                       color="#FFFFFF"
                     />
                   }
@@ -250,13 +255,13 @@ export default function WelcomeScreen() {
                 />
               </View>
               <View
-                style={{ flex: 1, minWidth: 0, paddingTop: 8 }}
+                style={{ flex: 1, minWidth: 0, paddingTop: sz(8) }}
               >
                 <CustomButton
                   title=""
                   accessibilityLabel={t("menu_htp_btn")}
                   iconNode={
-                    <Ionicons name="book" size={MENU_ICON_SIZE} color="#FFFFFF" />
+                    <Ionicons name="book" size={sz(MENU_ICON_SIZE)} color="#FFFFFF" />
                   }
                   appearance="tertiary"
                   onPress={() => navigation.navigate("Rules")}
@@ -287,7 +292,7 @@ export default function WelcomeScreen() {
               styles.languageDock,
               {
                 paddingBottom:
-                  Math.max(insets.bottom, 12) +
+                  Math.max(insets.bottom, sz(12)) +
                   (isShortScreen ? 28 : 0) +
                   (Platform.OS === "android" ? 24 : 0),
                 paddingHorizontal: horizontalPadding,

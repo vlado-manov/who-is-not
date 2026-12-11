@@ -2,7 +2,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
-  Dimensions,
+  useWindowDimensions,
   Linking,
   Pressable,
   StyleSheet,
@@ -151,8 +151,18 @@ const CamGameScreen = () => {
   usePreventBack();
   useKeepAwake();
 
-  // Fixed at mount so the Android keyboard resize never squeezes the preview.
-  const [frame] = useState(() => Dimensions.get("window"));
+  // Frozen between rotations so the Android keyboard resize (height only) never
+  // squeezes the preview. Re-measured when the width changes, i.e. an iPad rotation.
+  const live = useWindowDimensions();
+  const [frame, setFrame] = useState(() => ({
+    width: live.width,
+    height: live.height,
+  }));
+  useEffect(() => {
+    if (live.width !== frame.width) {
+      setFrame({ width: live.width, height: live.height });
+    }
+  }, [live.width, live.height, frame.width]);
   const cameraRef = useRef<CameraView>(null);
   const [draftColor, setDraftColor] = useState<string | null>(null);
   const [settingsVisible, setSettingsVisible] = useState(false);

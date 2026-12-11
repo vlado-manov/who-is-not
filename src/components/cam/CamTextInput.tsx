@@ -1,6 +1,7 @@
 import React from "react";
 import { StyleSheet, TextInput, TextInputProps, View } from "react-native";
 
+import { useScaledStyles } from "../../utils/scale";
 import CamText from "./CamText";
 import { CAM_FONT, CAM_TEXT, CAM_UI } from "../../screens/Cam/cam.constants";
 
@@ -20,6 +21,7 @@ export default function CamTextInput({
   maxLength,
   ...rest
 }: Props) {
+  const styles = useScaledStyles(baseStyles);
   // `multiline` turns the field into a text area: taller, text from the top.
   const area = rest.multiline === true;
   return (
@@ -50,7 +52,7 @@ export default function CamTextInput({
 /** Height of the multi-line version. */
 const AREA_HEIGHT = 150;
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   field: {
     flexDirection: "row",
     alignItems: "center",

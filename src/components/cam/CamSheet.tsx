@@ -5,14 +5,17 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { BlurView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import CamIconButton from "./CamIconButton";
 import CamText from "./CamText";
+import { useScale, useScaledStyles } from "../../utils/scale";
 import { CAM_UI } from "../../screens/Cam/cam.constants";
 
 type Props = {
@@ -50,11 +53,24 @@ export default function CamSheet({
   blurBackdrop = false,
 }: Props) {
   const insets = useSafeAreaInsets();
-  const slide = useRef(new Animated.Value(SLIDE_FROM)).current;
+  const { s, sz } = useScale();
+  const styles = useScaledStyles(baseStyles);
+  const { width: winW, height: winH } = useWindowDimensions();
+  const isTablet = Math.min(winW, winH) >= 768;
+  const isLandscape = isTablet && winW > winH;
+  // Tablets: a centred sheet (about up to sz(760) wide (90% of the width) in portrait, 70% of the width
+  // in landscape) whose content scrolls when the short height cannot hold it.
+  const tabletMaxWidth = isTablet
+    ? isLandscape
+      ? Math.round(winW * 0.7)
+      : Math.min(Math.round(winW * 0.9), sz(760))
+    : undefined;
+  const slideFrom = SLIDE_FROM * s;
+  const slide = useRef(new Animated.Value(slideFrom)).current;
 
   useEffect(() => {
     if (!visible) {
-      slide.setValue(SLIDE_FROM);
+      slide.setValue(slideFrom);
       return;
     }
     const anim = Animated.timing(slide, {
@@ -64,7 +80,7 @@ export default function CamSheet({
     });
     anim.start();
     return () => anim.stop();
-  }, [visible, slide]);
+  }, [visible, slide, slideFrom]);
 
   return (
     <Modal
@@ -90,7 +106,14 @@ export default function CamSheet({
       >
         <Animated.View
           pointerEvents="box-none"
-          style={{ transform: [{ translateY: slide }] }}
+          style={[
+            { transform: [{ translateY: slide }] },
+            tabletMaxWidth !== undefined && {
+              width: "100%",
+              maxWidth: tabletMaxWidth,
+              alignSelf: "center",
+            },
+          ]}
         >
           {topArt ? (
             <View pointerEvents="none" style={styles.topArt}>
@@ -100,7 +123,8 @@ export default function CamSheet({
           <View
             style={[
               styles.sheet,
-              { paddingBottom: insets.bottom + 16 },
+              { paddingBottom: insets.bottom + sz(16) },
+              isLandscape && { maxHeight: winH * 0.94 },
               backgroundColor ? { backgroundColor } : null,
             ]}
           >
@@ -112,13 +136,23 @@ export default function CamSheet({
               <View style={styles.close}>
                 <CamIconButton
                   icon="close"
-                  size={30}
+                  size={sz(30)}
                   accessibilityLabel={closeLabel}
                   onPress={onClose}
                 />
               </View>
             </View>
-            {children}
+            {isLandscape ? (
+              <ScrollView
+                style={styles.landscapeScroll}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+              >
+                {children}
+              </ScrollView>
+            ) : (
+              children
+            )}
           </View>
         </Animated.View>
       </KeyboardAvoidingView>
@@ -126,7 +160,7 @@ export default function CamSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   backdrop: {
     ...StyleSheet.absoluteFill,
     backgroundColor: CAM_UI.backdrop,
@@ -145,6 +179,9 @@ const styles = StyleSheet.create({
   },
   topArt: {
     alignItems: "center",
+  },
+  landscapeScroll: {
+    flexShrink: 1,
   },
   handle: {
     alignSelf: "center",

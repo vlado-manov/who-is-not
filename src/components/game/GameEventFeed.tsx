@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { type FeedEvent } from "../../hooks/useGameEventFeed";
 import type { ScrollViewInstance } from "react-native";
+import { createScaledStyles } from "../../utils/scale";
 
 type Props = {
   events: FeedEvent[];
@@ -41,7 +42,7 @@ export default function GameEventFeed({ events, bottomOffset = 0 }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   wrap: {
     position: "absolute",
     left: 0,

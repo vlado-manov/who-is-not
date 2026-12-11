@@ -9,7 +9,6 @@ import {
   StyleSheet,
   Text,
   View,
-  Dimensions,
   useWindowDimensions,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
@@ -47,11 +46,16 @@ import { PLAYER_LEFT_GAME_MESSAGE_TYPE } from "../../constants/onlineLobby";
 import AudioManager from "../../utils/audioManager";
 import { HERO_PICKER_TITLE_TO_HERO_GAP } from "../HeroPicker/constants/heroPicker.constants";
 import type { ViewInstance } from "react-native";
+import {
+  createScaledStyles,
+  useScale,
+  scaleOnce,
+  TABLET_BUTTON_MAX_WIDTH,
+} from "../../utils/scale";
 
 type Nav = StackNavigationProp<GameStackParamList, "PlayerDeath">;
 type R = RouteProp<GameStackParamList, "PlayerDeath">;
 
-const { width: SCREEN_W } = Dimensions.get("window");
 const HEART_COUNT = 3;
 const HEARTS_ROW_HEIGHT = 68;
 const HEARTS_START_AFTER_TITLE_MS = 750;
@@ -657,7 +661,15 @@ export default function PlayerDeathScreen() {
     return (hero.main_image ?? hero.profileImage) as ImageSourcePropType;
   }, [hero]);
 
-  const titleHeight = Math.min(400, Math.round(windowWidth * 0.74));
+  const { s: uiScale, sz } = useScale();
+  // Landscape iPad: the title may not eat the short height the hero needs.
+  const landscapeTablet =
+    Math.min(windowWidth, windowHeight) >= 768 && windowWidth > windowHeight;
+  const titleHeight = Math.min(
+    sz(400),
+    Math.round(windowWidth * 0.74),
+    landscapeTablet ? Math.round(windowHeight * 0.3) : Infinity,
+  );
   const titleTop = insets.top + Math.max(0, Math.round(windowHeight * 0.004) - 14);
   const titleFinalTranslateY =
     titleTop + titleHeight / 2 - windowHeight / 2;
@@ -928,7 +940,7 @@ export default function PlayerDeathScreen() {
           </ImageBackgroundWithLoadGate>
         }
       >
-        <View style={[styles.content, { paddingBottom: insets.bottom + 8 }]}>
+        <View style={[styles.content, { paddingBottom: insets.bottom + scaleOnce(8) }]}>
           <View style={[styles.titleArea, { marginTop: titleTop, height: titleHeight }]}>
             <Animated.View
               style={[
@@ -942,7 +954,7 @@ export default function PlayerDeathScreen() {
             >
               <AppImage
                 source={{ uri: YOU_GOT_COOKED_TITLE_URI }}
-                style={[styles.titleImg, { height: titleHeight }]}
+                style={[styles.titleImg, { width: windowWidth, height: titleHeight }]}
                 contentFit="contain"
                 accessibilityLabel={t("player_death_title")}
               />
@@ -989,7 +1001,17 @@ export default function PlayerDeathScreen() {
           </View>
 
           {variant === "continue" && (
-            <View style={[styles.opts, { minHeight: 72 }]}>
+            <View
+              style={[
+                styles.opts,
+                { minHeight: 72 },
+                // Tablets: as wide as the other buttons, not the whole column.
+                uiScale > 1 && {
+                  maxWidth: sz(TABLET_BUTTON_MAX_WIDTH),
+                  alignSelf: "center",
+                },
+              ]}
+            >
               {showContinueOptions && (
                 <DeathActionButton
                   label={t("player_death_quit_lobby")}
@@ -1055,7 +1077,7 @@ export default function PlayerDeathScreen() {
             >
               <AppImage
                 source={{ uri: YOU_GOT_COOKED_TITLE_URI }}
-                style={[styles.titleImg, { height: titleHeight }]}
+                style={[styles.titleImg, { width: windowWidth, height: titleHeight }]}
                 contentFit="contain"
               />
             </Animated.View>
@@ -1066,7 +1088,7 @@ export default function PlayerDeathScreen() {
           events={feedEvents}
           isDevLab={isDevLab}
           active={showActionButtons}
-          bottomOffset={insets.bottom + 8 + 80}
+          bottomOffset={insets.bottom + scaleOnce(8) + 80}
         />
       )}
       {feedActive && <GamePhaseAutoReady />}
@@ -1075,7 +1097,7 @@ export default function PlayerDeathScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   safe: { flex: 1, backgroundColor: "#0a0610" },
   root: { flex: 1, backgroundColor: "#0a0610" },
   content: {
@@ -1098,7 +1120,6 @@ const styles = StyleSheet.create({
     zIndex: 50,
   },
   titleImg: {
-    width: SCREEN_W,
     alignSelf: "center",
   },
   heroZone: {

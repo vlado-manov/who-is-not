@@ -1,6 +1,7 @@
 import React from "react";
 import { Animated, Pressable, StyleSheet } from "react-native";
 
+import { useScaledStyles } from "../../utils/scale";
 import { CAM_TEXT, CAM_UI } from "../../screens/Cam/cam.constants";
 import { useCamPressScale } from "./CamButton";
 
@@ -21,6 +22,7 @@ export default function CamShutterButton({
   accessibilityLabel,
 }: Props) {
   const press = useCamPressScale();
+  const styles = useScaledStyles(baseStyles);
 
   return (
     <Pressable
@@ -39,7 +41,7 @@ export default function CamShutterButton({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   ring: {
     width: RING_SIZE,
     height: RING_SIZE,

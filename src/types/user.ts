@@ -23,6 +23,10 @@ export interface IUser {
   hasActiveStoreSubscription?: boolean;
   /** Ties store purchases to this user (Apple appAccountToken / Google obfuscatedAccountId). */
   storeAccountToken?: string;
+  /** From the server (role DEVELOPER); a cache, refreshed on start and foreground. */
+  isDeveloper?: boolean;
+  /** Linked sign-in providers; the email may be Apple's private relay address. */
+  identities?: { provider: "APPLE" | "GOOGLE"; email: string | null }[];
   /** Paid-for heroes (bundles included); owning one adds an online place. */
   purchasedCharacterIds?: string[];
   lastLoggedIn: number;

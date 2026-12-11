@@ -7,6 +7,7 @@ import WarmBubblesOverlay from "../WarmBubblesOverlay";
 import CamText from "../cam/CamText";
 import { backgrounds } from "../../../assets/backgrounds";
 import { TIKTOK_ACCENT, TT } from "../../constants/tiktokTheme";
+import { createScaledStyles } from "../../utils/scale";
 
 /** The loader's partner colour (TikTok cyan, as in the VS badge). */
 const LOADER_CYAN = "#25F4EE";
@@ -128,7 +129,7 @@ export default function OnlineWaitPlayersOverlay({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   dimOverlay: {
     backgroundColor: "rgba(0,0,0,0.45)",
   },

@@ -1,3 +1,4 @@
+import { createScaledStyles } from "../../utils/scale";
 import React, {
   useCallback,
   useEffect,
@@ -233,7 +234,7 @@ function PromoCard({ onGoToStore }: { onGoToStore: () => void }) {
   );
 }
 
-const P = StyleSheet.create({
+const P = createScaledStyles({
   outer: {
     marginHorizontal: 16,
     borderRadius: TT.cardRadius,
@@ -476,7 +477,7 @@ function TypeCard({
   );
 }
 
-const TC = StyleSheet.create({
+const TC = createScaledStyles({
   wrapper: { flex: 1 },
   card: {
     borderRadius: TT.radius,
@@ -614,7 +615,7 @@ function AddToPackButton({
   );
 }
 
-const ABP = StyleSheet.create({
+const ABP = createScaledStyles({
   wrap: {
     borderRadius: TT.radius,
     overflow: "visible",
@@ -737,7 +738,7 @@ function SimpleQuestionCard({
   );
 }
 
-const SQ = StyleSheet.create({
+const SQ = createScaledStyles({
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -819,7 +820,7 @@ function EmptyPackCard() {
   );
 }
 
-const EP = StyleSheet.create({
+const EP = createScaledStyles({
   wrap: {
     borderRadius: 18,
     overflow: "hidden",
@@ -970,7 +971,7 @@ function SavedQuestionsCard({
   );
 }
 
-const MSQ = StyleSheet.create({
+const MSQ = createScaledStyles({
   card: {
     backgroundColor: TT.surface,
     borderRadius: TT.cardRadius,
@@ -1309,7 +1310,7 @@ export default function ProfilePremiumQuestionsCard() {
   );
 }
 
-const C = StyleSheet.create({
+const C = createScaledStyles({
   // No vertical margins: the profile screen spaces its sections with one gap.
   outer: { marginHorizontal: 16, gap: TT.sectionGap },
 

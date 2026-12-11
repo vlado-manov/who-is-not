@@ -6,7 +6,12 @@
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "193352044983-goba5qprl5adbi7r0haphodn42qdo64n.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "193352044983-a15n4eogtfr29t1h9gtair8hfdcdlqrd.apps.googleusercontent.com",
+        "EXPO_PUBLIC_API_BASE_URL": "https://who-is-not-backend-production.up.railway.app"
+      }
     },
     "preview": {
       "distribution": "internal",
@@ -14,13 +19,19 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_DEMO_PURCHASES": "false"
+        "EXPO_PUBLIC_DEMO_PURCHASES": "false",
+        "EXPO_PUBLIC_API_BASE_URL": "https://who-is-not-backend-production.up.railway.app",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "193352044983-goba5qprl5adbi7r0haphodn42qdo64n.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "193352044983-a15n4eogtfr29t1h9gtair8hfdcdlqrd.apps.googleusercontent.com"
       }
     },
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_DEMO_PURCHASES": "false"
+        "EXPO_PUBLIC_DEMO_PURCHASES": "false",
+        "EXPO_PUBLIC_API_BASE_URL": "https://who-is-not-backend-production.up.railway.app",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "193352044983-goba5qprl5adbi7r0haphodn42qdo64n.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "193352044983-a15n4eogtfr29t1h9gtair8hfdcdlqrd.apps.googleusercontent.com"
       }
     }
   },

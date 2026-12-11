@@ -1,6 +1,7 @@
 import React from "react";
 import { StyleProp, StyleSheet, Text, TextProps, TextStyle } from "react-native";
 
+import { TABLET_TEXT_BOOST, useScale, useScaledStyles } from "../../utils/scale";
 import { CAM_FONT, CAM_TEXT } from "../../screens/Cam/cam.constants";
 
 export type CamTextVariant =
@@ -32,12 +33,25 @@ export default function CamText({
   style,
   ...rest
 }: Props) {
+  const styles = useScaledStyles(baseStyles);
+  const { s } = useScale();
+  const base = styles[variant] as TextStyle;
+  const boost =
+    s > 1
+      ? {
+          fontSize: (base.fontSize ?? 16) * TABLET_TEXT_BOOST,
+          ...(base.lineHeight !== undefined
+            ? { lineHeight: base.lineHeight * TABLET_TEXT_BOOST }
+            : null),
+        }
+      : null;
   return (
     <Text
       maxFontSizeMultiplier={1.2}
       {...rest}
       style={[
         styles[variant],
+        boost,
         { color },
         center && styles.center,
         shadow && styles.shadow,
@@ -47,7 +61,7 @@ export default function CamText({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   title: {
     fontFamily: CAM_FONT.bold,
     fontSize: 26,

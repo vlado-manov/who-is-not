@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   Animated,
-  Dimensions,
+  useWindowDimensions,
   Easing,
   KeyboardAvoidingView,
   Modal,
@@ -20,9 +20,16 @@ import CustomButton from "../common/CustomButton";
 import { useTranslation } from "react-i18next";
 import { backgrounds } from "../../../assets/backgrounds";
 import type { ScrollViewInstance } from "react-native";
+import { createScaledStyles, getScaleOnce, scaleOnce, useScale } from "../../utils/scale";
 
-const { height: SCREEN_H } = Dimensions.get("window");
-const PANEL_MAX_H = Math.min(520, Math.round(SCREEN_H * 0.62));
+const PANEL_MAX_H = 520; // placeholder; the live cap comes from usePanelMaxH
+
+/** Panel cap from the LIVE window height (unscaled units; styles multiply by s). */
+function usePanelMaxH(): number {
+  const { height } = useWindowDimensions();
+  const { s } = useScale();
+  return Math.min(520, Math.round((height * 0.62) / s));
+}
 
 export type DiscussionChatLine = {
   id: string;
@@ -46,6 +53,7 @@ export default function DiscussionChatOverlay({
   messages,
   onSend,
 }: Props) {
+  const panelMaxH = usePanelMaxH();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const open = useRef(new Animated.Value(0)).current;
@@ -98,7 +106,7 @@ export default function DiscussionChatOverlay({
 
   const panelY = open.interpolate({
     inputRange: [0, 1],
-    outputRange: [PANEL_MAX_H + 48, 0],
+    outputRange: [(panelMaxH + 48) * getScaleOnce(), 0],
   });
 
   const panelScale = open.interpolate({
@@ -134,8 +142,9 @@ export default function DiscussionChatOverlay({
           <Animated.View
             style={[
               styles.panelWrap,
+              { maxHeight: scaleOnce(panelMaxH + 80) },
               {
-                paddingBottom: Math.max(insets.bottom, 12),
+                paddingBottom: Math.max(insets.bottom, scaleOnce(12)),
                 opacity: panelOpacity,
                 transform: [{ translateY: panelY }, { scale: panelScale }],
               },
@@ -168,7 +177,7 @@ export default function DiscussionChatOverlay({
 
               <ScrollView
                 ref={scrollRef}
-                style={styles.scroll}
+                style={[styles.scroll, { maxHeight: scaleOnce(panelMaxH - 200) }]}
                 contentContainerStyle={styles.scrollContent}
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
@@ -208,7 +217,7 @@ export default function DiscussionChatOverlay({
                         <CustomText
                           variant="p-small"
                           textColor="#2a1810"
-                          style={{ lineHeight: 20 }}
+                          style={{ lineHeight: scaleOnce(20) }}
                         >
                           {m.text}
                         </CustomText>
@@ -250,7 +259,7 @@ export default function DiscussionChatOverlay({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   keyboardRoot: {
     flex: 1,
   },

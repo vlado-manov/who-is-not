@@ -6,8 +6,8 @@ Computed responsively via `getHorizontalPadding(windowWidth)`:
 
 ```ts
 const soft = Math.max(12, windowWidth * 0.04);
-return Math.max(48, Math.min(64, soft));
-// → always 48–64dp regardless of screen width
+return Math.max(48 * s, Math.min(64 * s, soft));
+// → 48–64dp on phones (s = 1), scaled by s on tablets
 ```
 
 Most screens: `paddingHorizontal: horizontalPadding` on content containers.  
@@ -23,7 +23,7 @@ From top of scroll area to the logo block:
 TOP_EDGE_ICON_OFFSET (48) + topIconSize + 16 + LOGO_EXTRA_BELOW_TOP_ROW (68)
 ```
 
-`topIconSize = Math.min(56, Math.max(40, windowWidth * 0.13))` — 40–56dp.
+`topIconSize = Math.min(56, Math.max(40, windowWidth * 0.13)) * s` — 40–56dp on phones. `TOP_EDGE_ICON_OFFSET`, the 16 and `LOGO_EXTRA_BELOW_TOP_ROW` are multiplied by `s` as well.
 
 Typical result: ~180–190dp from the top of the scrollable area.
 
@@ -33,7 +33,7 @@ Typical result: ~180–190dp from the top of the scrollable area.
 
 | Condition                       | Label              |
 |---------------------------------|--------------------|
-| `width >= 768 && width > height`| `isTablet`         |
+| `Math.min(width, height) >= 768`| `isTablet` (portrait iPads included; `isLandscapeTablet` adds `width > height`) |
 | `height < 700`                  | `isCompactHeight`  |
 | `height < 560`                  | `isShortScreen`    |
 | `width < 420`                   | Stack store/rulebook buttons vertically |

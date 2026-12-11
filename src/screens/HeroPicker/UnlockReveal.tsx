@@ -4,6 +4,7 @@ import { Animated, Easing, StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 
 import AudioManager from "../../utils/audioManager";
+import { createScaledStyles, scaleOnce } from "../../utils/scale";
 
 type Props = {
   /** The moment the shackle snaps open: reveal the hero, start the celebration. */
@@ -93,8 +94,8 @@ export default function UnlockReveal({ onOpen, onDone }: Props) {
     () =>
       Array.from({ length: SPARKS }, (_, i) => {
         const angle = (i / SPARKS) * Math.PI * 2 + (i % 2 ? 0.18 : 0);
-        const distance = 110 + (i % 3) * 34;
-        return { dx: Math.cos(angle) * distance, dy: Math.sin(angle) * distance, size: 5 + (i % 3) * 2 };
+        const distance = scaleOnce(110 + (i % 3) * 34);
+        return { dx: Math.cos(angle) * distance, dy: Math.sin(angle) * distance, size: scaleOnce(5 + (i % 3) * 2) };
       }),
     [],
   );
@@ -224,11 +225,11 @@ const LOCK_W = 92;
 const BODY_H = 76;
 const SHACKLE_W = 60;
 const SHACKLE_H = 58;
-const SHACKLE_T = 11;
+const SHACKLE_T = scaleOnce(11);
 const RING = 120;
 const RAY_LEN = 170;
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   root: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
   center: { position: "absolute", alignItems: "center", justifyContent: "center" },
   ring: {

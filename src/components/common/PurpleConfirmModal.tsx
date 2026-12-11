@@ -1,3 +1,4 @@
+import { createScaledStyles } from "../../utils/scale";
 import React, { useEffect, useRef } from "react";
 import { Animated, Modal, Pressable, StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
@@ -104,7 +105,7 @@ export default function PurpleConfirmModal({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   overlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.78)",

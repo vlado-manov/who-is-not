@@ -14,6 +14,8 @@ import { Canvas, Circle, Group, Path, RadialGradient, Skia, vec } from "@shopify
 import AppImage from "../../components/AppImage";
 import AudioManager from "../../utils/audioManager";
 import UnlockReveal from "./UnlockReveal";
+import { scaleOnce } from "../../utils/scale";
+import { createScaledStyles } from "../../utils/scale";
 
 /** A box in window coordinates. */
 export type UnlockTarget = { x: number; y: number; w: number; h: number };
@@ -45,7 +47,7 @@ const LAND_MS = 620;
  */
 export default function UnlockCelebration({ image, target, onOpen, onDone }: Props) {
   const { width, height } = useWindowDimensions();
-  const heroSize = Math.min(width * 0.78, 360);
+  const heroSize = Math.min(width * 0.78, scaleOnce(360));
   const burst = Math.max(width, height) * 1.15;
 
   // With a target, the big picture has the stage box's shape, only k times
@@ -270,7 +272,7 @@ function Sparkles({ visible, size }: { visible: Animated.Value | Animated.Animat
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   // Over the whole screen, under the confetti (999).
   root: {
     position: "absolute",

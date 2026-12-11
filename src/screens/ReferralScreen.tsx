@@ -1,3 +1,5 @@
+import { createScaledStyles } from "../utils/scale";
+import ContentColumn from "../components/common/ContentColumn";
 import {
   View,
   ScrollView,
@@ -33,7 +35,7 @@ const ReferralScreen = () => {
   const navigation = useNavigation<Nav>();
   const { openUserSettings } = useUserSettingsSheet();
   const { t } = useTranslation();
-  const { horizontalPadding, topIconSize, isTablet } = useResponsive();
+  const { horizontalPadding, topIconSize, isLandscapeTablet: isTablet } = useResponsive();
   const user = useAuthStore((s) => s.user);
 
   const { data, isLoading, error, refetch } = useQuery({
@@ -93,8 +95,10 @@ const ReferralScreen = () => {
             paddingBottom: 16,
             flexGrow: 1,
             paddingHorizontal: 24,
+            alignItems: "center",
           }}
         >
+          <ContentColumn wide>
           <View className="items-center mb-8">
             <CustomText
               variant="h3-headline"
@@ -204,13 +208,14 @@ const ReferralScreen = () => {
               )}
             </>
           )}
+          </ContentColumn>
         </ScrollView>
       </SafeAreaView>
     </FullBleedStack>
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   root: { flex: 1, backgroundColor: "#0a0a0a" },
   safe: { flex: 1, backgroundColor: "transparent" },
 });

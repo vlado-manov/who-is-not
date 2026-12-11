@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import CamText from "../cam/CamText";
 import AudioManager from "../../utils/audioManager";
+import { useScale, useScaledStyles } from "../../utils/scale";
 
 export type MenuModeOption = {
   id: string;
@@ -58,6 +59,8 @@ export default function MenuModeReveal({
 }: Props) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const { sz } = useScale();
+  const styles = useScaledStyles(baseStyles);
   const sheet = useRef(new Animated.Value(0)).current;
   const closingRef = useRef(false);
   const openAnimRef = useRef<Animated.CompositeAnimation | null>(null);
@@ -127,8 +130,8 @@ export default function MenuModeReveal({
   const close = () => hideSheet(onClose);
 
   const optionSize = Math.min(
-    OPTION_MAX,
-    Math.floor((width - SIDE * 2 - OPTION_GAP) / 2),
+    sz(OPTION_MAX),
+    Math.floor((width - sz(SIDE) * 2 - sz(OPTION_GAP)) / 2),
   );
 
   return (
@@ -158,12 +161,12 @@ export default function MenuModeReveal({
         style={[
           styles.sheet,
           {
-            paddingBottom: insets.bottom + 20,
+            paddingBottom: insets.bottom + sz(20),
             transform: [
               {
                 translateY: sheet.interpolate({
                   inputRange: [0, 1],
-                  outputRange: [SHEET_SLIDE_FROM, 0],
+                  outputRange: [sz(SHEET_SLIDE_FROM), 0],
                 }),
               },
             ],
@@ -184,7 +187,7 @@ export default function MenuModeReveal({
                     {
                       translateY: anim.interpolate({
                         inputRange: [0, 1],
-                        outputRange: [24, 0],
+                        outputRange: [sz(24), 0],
                       }),
                     },
                     {
@@ -241,7 +244,7 @@ export default function MenuModeReveal({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   dim: {
     backgroundColor: "rgba(0,0,0,0.25)",
   },

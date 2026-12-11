@@ -8,6 +8,7 @@ import {
   SCREEN_TOP_BAR_TOP_GAP,
   ScreenTopButton,
 } from "../common/ScreenTopBar";
+import { useScale, useScaledStyles } from "../../utils/scale";
 import { useUserSettingsSheet } from "../../context/UserSettingsModalContext";
 
 type Props = {
@@ -21,12 +22,14 @@ type Props = {
 export default function GameplaySettingsButton({ onRefresh }: Props) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const { sz } = useScale();
+  const styles = useScaledStyles(baseStyles);
   const { openUserSettings } = useUserSettingsSheet();
 
   return (
     <View
       pointerEvents="box-none"
-      style={[styles.wrap, { top: insets.top + SCREEN_TOP_BAR_TOP_GAP }]}
+      style={[styles.wrap, { top: insets.top + sz(SCREEN_TOP_BAR_TOP_GAP) }]}
     >
       <ScreenTopButton
         icon="settings-outline"
@@ -38,7 +41,7 @@ export default function GameplaySettingsButton({ onRefresh }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   wrap: {
     position: "absolute",
     right: SCREEN_TOP_BAR_GUTTER,

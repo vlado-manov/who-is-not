@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import CamText from "../../../../components/cam/CamText";
 import { DM_UI } from "../dm.constants";
 import { formatSeconds } from "../dmFormat";
+import { createScaledStyles } from "../../../../utils/scale";
 
 type Props = {
   targetMs: number;
@@ -95,7 +96,7 @@ export default function DmTargetCard({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   digits: {
     fontFamily: DM_UI.digitFont,
   },

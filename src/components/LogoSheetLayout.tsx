@@ -24,6 +24,7 @@ import type { RootStackParamList, RulesMode } from "../navigation/types";
 import { useAuthStore } from "../store/useUserStore";
 import AudioManager from "../utils/audioManager";
 import { useResponsive } from "../utils/responsive";
+import { useScale, useScaledStyles } from "../utils/scale";
 
 type Props = {
   /** Game background behind the logo (with the bubble animation on top). */
@@ -63,11 +64,13 @@ function SheetButton({
   label: string;
   onPress: () => void;
 }) {
+  const { sz } = useScale();
+  const styles = useScaledStyles(baseStyles);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      hitSlop={10}
+      hitSlop={sz(10)}
       onPress={() => {
         AudioManager.playButtonClick();
         onPress();
@@ -75,7 +78,7 @@ function SheetButton({
     >
       {/* Styled on a plain View so the look never depends on Pressable's style. */}
       <View style={styles.sheetButton}>
-        <Ionicons name={icon} size={20} color={TTL.text} />
+        <Ionicons name={icon} size={sz(20)} color={TTL.text} />
       </View>
     </Pressable>
   );
@@ -99,6 +102,7 @@ export function SheetTopRow({
   title?: string;
 }) {
   const { t } = useTranslation();
+  const styles = useScaledStyles(baseStyles);
   const navigation = useNavigation<StackNavigationProp<RootStackParamList>>();
   // The rulebook opens on top of this screen and closes back to it.
   const openRules = () =>
@@ -156,7 +160,10 @@ export default function LogoSheetLayout({
 }: Props) {
   const { i18n } = useTranslation();
   const { width, height } = useWindowDimensions();
-  const isTablet = width >= 768 && width > height;
+  const { sz } = useScale();
+  const styles = useScaledStyles(baseStyles);
+  const isTablet = Math.min(width, height) >= 768;
+  const isLandscape = isTablet && width > height;
   const { logo, storeIconOverlay, logoBlockMarginTop, horizontalPadding } =
     useResponsive();
   const soundEnabled = useAuthStore((s) => s.settings.soundEnabled);
@@ -205,19 +212,35 @@ export default function LogoSheetLayout({
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={[styles.column, isTablet && styles.columnTablet]}>
-          <View style={[styles.logo, { paddingHorizontal: horizontalPadding }]}>
+        <View
+          style={[
+            styles.column,
+            isTablet && styles.columnTablet,
+            isLandscape && styles.columnLandscape,
+          ]}
+        >
+          <View
+            style={[
+              styles.logo,
+              { paddingHorizontal: horizontalPadding },
+              isLandscape && styles.logoLandscape,
+            ]}
+          >
             <AnimatedLogoHero
               logoSource={logoSource}
               overlaySource={overlaySource}
               logoWidth={logo.width}
               logoHeight={logo.height}
               overlayLayout={storeIconOverlay}
-              marginTop={Math.max(0, logoBlockMarginTop - LOGO_LIFT)}
+              marginTop={
+                isLandscape
+                  ? 0
+                  : Math.max(0, logoBlockMarginTop - sz(LOGO_LIFT))
+              }
               onPress={toggleSound}
             />
           </View>
-          <View style={styles.sheet}>
+          <View style={[styles.sheet, isLandscape && styles.sheetLandscape]}>
             <SheetTopRow
               onBack={onBack}
               backLabel={backLabel}
@@ -233,7 +256,7 @@ export default function LogoSheetLayout({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: "#0a0a0a",
@@ -256,6 +279,22 @@ const styles = StyleSheet.create({
   },
   logo: {
     alignItems: "center",
+  },
+  // Landscape iPad: logo on the left, the white sheet on the right.
+  columnLandscape: {
+    maxWidth: 1400,
+    flexDirection: "row",
+    alignItems: "stretch",
+  },
+  logoLandscape: {
+    flex: 1,
+    justifyContent: "center",
+  },
+  sheetLandscape: {
+    flex: 1,
+    flexGrow: 1,
+    marginTop: 48,
+    maxWidth: 640,
   },
   // White panel under the logo: rounded top corners, square at the bottom edge.
   sheet: {

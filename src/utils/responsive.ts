@@ -1,4 +1,6 @@
-import { useWindowDimensions } from "react-native";
+import { Dimensions, useWindowDimensions } from "react-native";
+
+import { getScale } from "./scale";
 
 /** Design reference for language logos (same aspect ratio across app). */
 export const LOGO_REF = { w: 360, h: 280 } as const;
@@ -22,8 +24,13 @@ export const STORE_ICON_OVERLAY_REF = {
 /** Player count container asset reference. */
 export const PLAYER_COUNT_PANEL_REF = { w: 360, h: 160 } as const;
 
-/** Settings / profile icons: distance from physical top of screen. */
+/** Settings / profile icons: distance from physical top of screen (phone size; multiply by the scale). */
 export const TOP_EDGE_ICON_OFFSET = 48;
+
+function currentScale(): number {
+  const { width, height } = Dimensions.get("window");
+  return getScale(width, height);
+}
 
 /** Extra space below top row before logo block (logo “a bit lower” + 24px nudge). */
 export const LOGO_EXTRA_BELOW_TOP_ROW = 68;
@@ -32,21 +39,31 @@ export const LOGO_EXTRA_BELOW_TOP_ROW = 68;
  * Margin from top of scroll/content to logo block (below absolute top icons).
  * Same on Welcome, MenuPlay, PlayersNumber, etc.
  */
-export function getLogoBlockMarginTop(topIconSize: number) {
+export function getLogoBlockMarginTop(
+  topIconSize: number,
+  s: number = currentScale(),
+) {
   return (
-    TOP_EDGE_ICON_OFFSET + topIconSize + 16 + LOGO_EXTRA_BELOW_TOP_ROW
+    (TOP_EDGE_ICON_OFFSET + 16 + LOGO_EXTRA_BELOW_TOP_ROW) * s + topIconSize
   );
 }
 
 /** Minimum 48px side padding for primary button rows (Welcome, MenuPlay, etc.). */
-export function getHorizontalPadding(windowWidth: number) {
+export function getHorizontalPadding(
+  windowWidth: number,
+  s: number = currentScale(),
+) {
   const soft = Math.max(12, windowWidth * 0.04);
-  return Math.max(48, Math.min(64, soft));
+  return Math.max(48 * s, Math.min(64 * s, soft));
 }
 
-export function getLogoBox(windowWidth: number, paddingH?: number) {
-  const pad = paddingH ?? getHorizontalPadding(windowWidth);
-  const maxW = Math.min(LOGO_REF.w, windowWidth - pad * 2);
+export function getLogoBox(
+  windowWidth: number,
+  paddingH?: number,
+  s: number = currentScale(),
+) {
+  const pad = paddingH ?? getHorizontalPadding(windowWidth, s);
+  const maxW = Math.min(LOGO_REF.w * s, windowWidth - pad * 2);
   const h = (maxW / LOGO_REF.w) * LOGO_REF.h;
   return { width: maxW, height: h };
 }
@@ -86,8 +103,8 @@ export function getPlayerCountPanelSize(logoWidth: number) {
 }
 
 /** VoteNow “vote mark” graphic (ref design ~380×280). */
-export function getVoteMarkBox(windowWidth: number) {
-  const maxW = Math.min(380, windowWidth - 32);
+export function getVoteMarkBox(windowWidth: number, s: number = currentScale()) {
+  const maxW = Math.min(380 * s, windowWidth - 32);
   const maxH = (maxW / 380) * 280;
   return { width: maxW, height: maxH };
 }
@@ -104,15 +121,17 @@ export function getVoteNowDecoration(logoWidth: number) {
 
 export function useResponsive() {
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const horizontalPadding = getHorizontalPadding(windowWidth);
-  const logo = getLogoBox(windowWidth, horizontalPadding);
+  const s = getScale(windowWidth, windowHeight);
+  const horizontalPadding = getHorizontalPadding(windowWidth, s);
+  const logo = getLogoBox(windowWidth, horizontalPadding, s);
   const htpOverlay = getHtpOverlay(logo.width);
   const storeIconOverlay = getStoreIconOverlay(logo.width);
-  const topIconSize = Math.min(56, Math.max(40, windowWidth * 0.13));
+  const topIconSize = Math.min(56, Math.max(40, windowWidth * 0.13)) * s;
   const isCompactHeight = windowHeight < 700;
   const isShortScreen = windowHeight < 560;
-  const isTablet = windowWidth >= 768 && windowWidth > windowHeight;
-  const logoBlockMarginTop = getLogoBlockMarginTop(topIconSize);
+  const isTablet = Math.min(windowWidth, windowHeight) >= 768;
+  const isLandscapeTablet = isTablet && windowWidth > windowHeight;
+  const logoBlockMarginTop = getLogoBlockMarginTop(topIconSize, s);
 
   return {
     windowWidth,
@@ -126,5 +145,8 @@ export function useResponsive() {
     isCompactHeight,
     isShortScreen,
     isTablet,
+    /** Landscape-only: the `*t` background assets are 3:2 landscape pictures. */
+    isLandscapeTablet,
+    scale: s,
   };
 }

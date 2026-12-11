@@ -18,6 +18,7 @@ import CustomButton from "../../../../components/common/CustomButton";
 import CustomText from "../../../../components/common/CustomText";
 import AudioManager from "../../../../utils/audioManager";
 import { DM_HTP_RULES, DM_HTP_TITLE_URI } from "../dm.constants";
+import { createScaledStyles, useScale, scaleOnce } from "../../../../utils/scale";
 
 type Props = {
   onDone: () => void;
@@ -32,9 +33,10 @@ export default function DmHowToPlayPhase({ onDone }: Props) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const isTablet = windowWidth >= 768;
+  const { sz } = useScale();
+  const isTablet = Math.min(windowWidth, windowHeight) >= 768;
   const hPad =
-    (isTablet ? Math.max(8, Math.floor((windowWidth - 560) / 2)) : 8) + 8;
+    (isTablet ? Math.max(8, Math.floor((windowWidth - sz(560)) / 2)) : 8) + 8;
 
   const htpTitleScale = useRef(new Animated.Value(10)).current;
   const htpTitleRotate = useRef(new Animated.Value(0)).current;
@@ -162,8 +164,8 @@ export default function DmHowToPlayPhase({ onDone }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const htpTitleW = Math.min(windowWidth * 0.94, 480);
-  const btnBottom = insets.bottom + 20;
+  const htpTitleW = Math.min(windowWidth * 0.94, sz(480));
+  const btnBottom = insets.bottom + scaleOnce(20);
 
   return (
     <View style={styles.fill}>
@@ -197,7 +199,7 @@ export default function DmHowToPlayPhase({ onDone }: Props) {
         contentContainerStyle={[
           styles.htpScroll,
           {
-            paddingTop: insets.top + 24,
+            paddingTop: insets.top + scaleOnce(24),
             paddingBottom: btnBottom + 100,
             paddingHorizontal: hPad,
           },
@@ -254,7 +256,7 @@ export default function DmHowToPlayPhase({ onDone }: Props) {
                 sizeDelta={4}
                 textColor="rgba(255,255,255,0.92)"
                 allowWrap
-                style={{ flex: 1, lineHeight: 22 }}
+                style={{ flex: 1, lineHeight: scaleOnce(22) }}
               >
                 {t(rule.textKey)}
               </CustomText>
@@ -290,7 +292,7 @@ export default function DmHowToPlayPhase({ onDone }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   fill: { flex: 1 },
   htpScroll: {
     flexGrow: 1,

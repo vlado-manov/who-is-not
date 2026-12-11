@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import { Animated, Pressable, StyleSheet } from "react-native";
 
+import { useScale, useScaledStyles } from "../../utils/scale";
 import { CAM_TEXT, CAM_UI } from "../../screens/Cam/cam.constants";
 
 type Props = {
@@ -24,6 +25,8 @@ export default function CamSwitch({
   onValueChange,
   accessibilityLabel,
 }: Props) {
+  const { s, sz } = useScale();
+  const styles = useScaledStyles(baseStyles);
   const progress = useRef(new Animated.Value(value ? 1 : 0)).current;
 
   useEffect(() => {
@@ -41,7 +44,7 @@ export default function CamSwitch({
       accessibilityRole="switch"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ checked: value }}
-      hitSlop={8}
+      hitSlop={sz(8)}
       onPress={() => onValueChange(!value)}
       style={styles.track}
     >
@@ -54,7 +57,7 @@ export default function CamSwitch({
               {
                 translateX: progress.interpolate({
                   inputRange: [0, 1],
-                  outputRange: [0, THUMB_TRAVEL],
+                  outputRange: [0, THUMB_TRAVEL * s],
                 }),
               },
             ],
@@ -65,7 +68,7 @@ export default function CamSwitch({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   track: {
     width: TRACK_WIDTH,
     height: TRACK_HEIGHT,

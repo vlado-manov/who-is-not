@@ -28,6 +28,7 @@ import { useGameStore } from "../store/useGameStore";
 import AudioManager from "../utils/audioManager";
 import { usePreventBack } from "../hooks/usePreventBack";
 import { useResponsive } from "../utils/responsive";
+import { useScale, useScaledStyles } from "../utils/scale";
 
 type R = RouteProp<CreateGameStackParamList, "PassDevice">;
 type Nav = StackNavigationProp<CreateGameStackParamList, "PassDevice">;
@@ -35,6 +36,8 @@ type Nav = StackNavigationProp<CreateGameStackParamList, "PassDevice">;
 const PassDeviceScreen = () => {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const { s, sz } = useScale();
+  const styles = useScaledStyles(baseStyles);
   const navigation = useNavigation<Nav>();
   const { index } = useRoute<R>().params;
   usePreventBack();
@@ -95,9 +98,12 @@ const PassDeviceScreen = () => {
   const { horizontalPadding } = useResponsive();
   const padH = horizontalPadding;
 
-  const shakeX = screenShake.interpolate({ inputRange: [-1, 1], outputRange: [-8, 8] });
+  const shakeX = screenShake.interpolate({ inputRange: [-1, 1], outputRange: [-sz(8), sz(8)] });
 
-  const gap = Math.min(40, windowHeight * 0.055);
+  const tablet = s > 1;
+  // Landscape iPad: narrower column and smaller type so everything fits the height.
+  const landscape = tablet && windowWidth > windowHeight;
+  const gap = Math.min(sz(40), windowHeight * 0.055);
   const imageHeight = Math.min(windowWidth * (320 / 350), windowHeight * 0.38);
 
   return (
@@ -114,16 +120,16 @@ const PassDeviceScreen = () => {
       }
     >
       <SafeAreaView style={{ flex: 1, backgroundColor: "transparent" }} edges={["right", "left"]}>
-        <View style={styles.container}>
+        <View style={[styles.container, tablet && { justifyContent: "center" }]}>
 
           {/* Nameplate */}
-          <View style={{ paddingHorizontal: padH }}>
+          <View style={[{ paddingHorizontal: padH }, tablet && { width: "100%", maxWidth: landscape ? Math.min(windowWidth * 0.6, sz(640)) : Math.min(windowWidth * 0.9, sz(760)), alignSelf: "center" }]}>
             <Animated.View style={{ transform: [{ translateX: shakeX }] }}>
               <Animated.View style={[styles.namePlateShadow, { opacity: plateOpacity, transform: [{ scale: plateScale }] }]}>
                 <ImageBackground
                   source={backgrounds.bg005}
                   resizeMode="stretch"
-                  imageStyle={{ borderRadius: 18 }}
+                  imageStyle={{ borderRadius: sz(18) }}
                   style={styles.namePlate}
                 >
                   <CustomText
@@ -131,7 +137,7 @@ const PassDeviceScreen = () => {
                     className="text-center"
                     textColor="#592410"
                     allowWrap
-                    sizeDelta={10}
+                    sizeDelta={landscape ? 14 : tablet ? 30 : 10}
                     style={{ fontFamily: "SofiaSansExtraCondensed-SemiBold" }}
                   >
                     {t("pass_device_sub", {
@@ -144,6 +150,9 @@ const PassDeviceScreen = () => {
             </Animated.View>
           </View>
 
+          {/* Tablets: no hands illustration — the plate is the focus. */}
+          {!tablet && (
+            <>
           <View style={{ height: gap }} />
 
           {/* Illustration */}
@@ -155,8 +164,11 @@ const PassDeviceScreen = () => {
             />
           </View>
 
+            </>
+          )}
+
           {/* Space for floating BottomSkipAction */}
-          <View style={{ height: insets.bottom + 96 }} />
+          <View style={{ height: insets.bottom + sz(96) }} />
 
         </View>
 
@@ -175,7 +187,7 @@ const PassDeviceScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: {
     flex: 1,
     justifyContent: "flex-end",

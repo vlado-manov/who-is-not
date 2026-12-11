@@ -6,6 +6,7 @@ import CamButton from "./cam/CamButton";
 import CamCountPicker from "./cam/CamCountPicker";
 import CamText from "./cam/CamText";
 import { TTL } from "../constants/tiktokTheme";
+import { useScale, useScaledStyles } from "../utils/scale";
 
 type Props = {
   title: string;
@@ -42,9 +43,11 @@ export default function PlayerCountSheet({
   onLockedPress,
 }: Props) {
   const insets = useSafeAreaInsets();
+  const { sz } = useScale();
+  const styles = useScaledStyles(baseStyles);
 
   return (
-    <View style={[styles.root, { paddingBottom: insets.bottom + 16 }]}>
+    <View style={[styles.root, { paddingBottom: insets.bottom + sz(16) }]}>
       <View style={styles.texts}>
         <CamText variant="title" center color={TTL.text}>
           {title}
@@ -79,7 +82,7 @@ export default function PlayerCountSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   root: {
     flexGrow: 1,
     paddingHorizontal: 24,

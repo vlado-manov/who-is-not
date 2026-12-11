@@ -1,3 +1,5 @@
+import { createScaledStyles } from "../utils/scale";
+import ContentColumn from "../components/common/ContentColumn";
 import React, { useRef, useState } from "react";
 import {
   View,
@@ -130,10 +132,11 @@ export default function SupportScreen() {
           automaticallyAdjustKeyboardInsets
           keyboardDismissMode="interactive"
           style={styles.scroll}
-          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]}
+          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }, { alignItems: "center" }]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
+          <ContentColumn wide>
           <CustomText variant="p-small" style={styles.subtitle}>
             {t("support_subtitle")}
           </CustomText>
@@ -266,6 +269,7 @@ export default function SupportScreen() {
               {SUPPORT_EMAIL}
             </CustomText>
           </CustomText>
+          </ContentColumn>
         </ScrollView>
       </SafeAreaView>
       </UiStyleProvider>
@@ -273,7 +277,7 @@ export default function SupportScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   root: { flex: 1, backgroundColor: TT.bg },
   safe: { flex: 1 },
   scroll: { flex: 1 },

@@ -8,6 +8,7 @@ import {
 import { trackPlayerSessionStarted } from "../api/analytics";
 import { useAuthStore } from "../store/useUserStore";
 import AppImage from "./AppImage";
+import { useScale } from "../utils/scale";
 
 type Lang = SupportedLanguage;
 
@@ -27,6 +28,7 @@ const FLAG_SIZE =
 
 export default function LanguageSelector() {
   const { i18n } = useTranslation();
+  const { sz } = useScale();
   const userId = useAuthStore((s) => s.user.id);
   const current = (i18n.language as Lang) ?? "en";
 
@@ -50,14 +52,14 @@ export default function LanguageSelector() {
         const active = current.startsWith(code);
 
         return (
-          <View key={code} style={{ marginHorizontal: 4 }}>
+          <View key={code} style={{ marginHorizontal: sz(4) }}>
             <Pressable
               onPress={() => setLang(code as Lang)}
               // The chosen language is marked by its fill and border only — no glow.
               style={{
-                paddingHorizontal: Platform.OS === "android" ? 8 : 10,
-                paddingVertical: Platform.OS === "android" ? 5 : 6,
-                borderRadius: 10,
+                paddingHorizontal: sz(Platform.OS === "android" ? 8 : 10),
+                paddingVertical: sz(Platform.OS === "android" ? 5 : 6),
+                borderRadius: sz(10),
                 backgroundColor: active ? "#ffec21" : "rgba(255,255,255,0.15)",
                 borderWidth: 2,
                 borderColor: active ? "#fff3a0" : "rgba(255,255,255,0.45)",
@@ -67,9 +69,9 @@ export default function LanguageSelector() {
                 source={img}
                 contentFit="contain"
                 style={{
-                  width: FLAG_SIZE.w,
-                  height: FLAG_SIZE.h,
-                  borderRadius: 4,
+                  width: sz(FLAG_SIZE.w),
+                  height: sz(FLAG_SIZE.h),
+                  borderRadius: sz(4),
                 }}
               />
             </Pressable>

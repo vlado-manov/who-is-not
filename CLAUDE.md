@@ -102,17 +102,22 @@ Key rules:
 
 ## Responsive Scaling
 
-Font sizes and layout dimensions scale linearly with screen width:
+Small phones shrink fonts linearly with screen width (unchanged):
 
 ```ts
 const scale = Math.min(1, width / 390);  // reference width 390px
 ```
 
-Horizontal padding is always 48–64dp (`getHorizontalPadding(windowWidth)`). Screen breakpoints:
+Tablets use one global scale `s` from `src/utils/scale.ts` (`useScale()` -> `{ s, sz, font, isTabletLike }`, `getScaleOnce()` for module-level pixel constants). `s` is **exactly 1 on every phone** (short side < 700), so phone layouts never change; on tablets it grows from 1 to 1.65 with the short side (`1 + 0.65 * min(1, (short-700)/332)`, never above `longSide / 844`; iPad mini 1.10, 11" 1.25, 12.9" 1.60, 13" 1.65). Scale phone-capped literals with `sz(n)` and font sizes with `font(n)`; for a module-level `StyleSheet.create` use `useScaledStyles(baseStyles)`. Percent-of-window math is left alone.
+
+**Two-pane rule**: "prompt + choices" screens wrap their tree in `TabletSplit` (`left` = question/plate/hero, `right` = choices/grid/actions). It is a bare fragment on phones and portrait tablets (so those trees are unchanged) and side by side only on landscape tablets (`min(w,h) >= 768 && width > height`). **iPad rotates** (portrait and landscape; `ios.infoPlist."UISupportedInterfaceOrientations~ipad"` lists all four, `requireFullScreen` stays true); **phones stay portrait-only** (`UISupportedInterfaceOrientations`, top-level `orientation: "portrait"`; Android is portrait for now). `s` is the same in both orientations (it uses the short side), so `createScaledStyles` / `scaleOnce` stay valid, but **no module-level window sizes**: never use `Dimensions.get("window")` at module level or in `useState`/`useRef` initializers; read `useWindowDimensions()` in the component so rotation is followed. Tablet-only tuning (buttons x1.15 labels and 420-capped bars, text x1.1) is gated on `s > 1`.
+
+Horizontal padding is 48–64dp times `s` (`getHorizontalPadding(windowWidth, s)`). Use `ContentColumn` to cap form/list width on tablets. Screen breakpoints:
 
 | Condition                       | Label            |
 |---------------------------------|------------------|
-| `width >= 768 && width > height`| tablet           |
+| `Math.min(width, height) >= 768`| tablet (`isTablet`, portrait iPads included) |
+| `isTablet && width > height`    | `isLandscapeTablet` (the `*t` backgrounds are landscape art) |
 | `height < 700`                  | compact height   |
 | `height < 560`                  | short screen     |
 

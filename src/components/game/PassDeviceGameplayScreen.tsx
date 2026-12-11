@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useRef } from "react";
 import {
   Animated,
   ImageBackground,
+  ScrollView,
   View,
   useWindowDimensions,
   StyleSheet,
@@ -30,6 +31,7 @@ import AudioManager from "../../utils/audioManager";
 import { usePreventBack } from "../../hooks/usePreventBack";
 import { usePlateSlamAnimation } from "../../hooks/usePlateSlamAnimation";
 import { useResponsive } from "../../utils/responsive";
+import { createScaledStyles, useScale, scaleOnce } from "../../utils/scale";
 
 type R = RouteProp<GameStackParamList, "PassDeviceGameplay">;
 type Nav = StackNavigationProp<GameStackParamList, "PassDeviceGameplay">;
@@ -65,8 +67,18 @@ const PassDeviceGameplayScreen = () => {
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const { horizontalPadding } = useResponsive();
   const padH = horizontalPadding;
+  const { s, sz } = useScale();
+  const tablet = s > 1;
+  // Landscape iPad: the height is the short side, so a narrower column and
+  // smaller type keep the plate, button and hint fully on screen.
+  const landscape = tablet && windowWidth > windowHeight;
+  const colMax = landscape
+    ? Math.min(windowWidth * 0.6, sz(640))
+    : Math.min(windowWidth * 0.9, sz(760));
+  const smallDelta = landscape ? 4 : tablet ? 10 : 2;
+  const nameDelta = landscape ? 14 : tablet ? 30 : 10;
 
-  const gap = Math.min(40, windowHeight * 0.055);
+  const gap = Math.min(sz(40), windowHeight * 0.055);
   const imageHeight = Math.min(windowWidth * (320 / 350), windowHeight * 0.38);
 
 
@@ -84,27 +96,32 @@ const PassDeviceGameplayScreen = () => {
       }
     >
       <SafeAreaView style={{ flex: 1, backgroundColor: "transparent" }} edges={["right", "left"]}>
-        <View style={styles.container}>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={[styles.container, { flexGrow: 1 }, tablet && { justifyContent: "center" }]}
+          scrollEnabled={landscape}
+          showsVerticalScrollIndicator={false}
+        >
 
           {/* Nameplate */}
-          <View style={{ paddingHorizontal: padH }}>
+          <View style={[{ paddingHorizontal: padH }, tablet && { width: "100%", maxWidth: colMax, alignSelf: "center" }]}>
             <Animated.View style={{ transform: [{ translateX: shakeX }] }}>
               <Animated.View style={[styles.namePlateShadow, { opacity: plateOpacity, transform: [{ scale: plateScale }] }]}>
                 <ImageBackground
                   source={backgrounds.bg005}
                   resizeMode="stretch"
-                  imageStyle={{ borderRadius: 18 }}
+                  imageStyle={{ borderRadius: scaleOnce(18) }}
                   style={styles.namePlate}
                 >
-                  <CustomText variant="p-small" className="text-center" textColor="#762a05" sizeDelta={2} style={{ fontFamily: "Tektur-SemiBold" }}>
+                  <CustomText variant="p-small" className="text-center" textColor="#762a05" sizeDelta={smallDelta} style={{ fontFamily: "Tektur-SemiBold" }}>
                     {t("hand_phone_to")}
                   </CustomText>
                   <View style={styles.nameDivider} />
-                  <CustomText variant="h5" className="text-center" textColor="#592410" allowWrap sizeDelta={10} style={{ fontFamily: "SofiaSansExtraCondensed-SemiBold" }}>
+                  <CustomText variant="h5" className="text-center" textColor="#592410" allowWrap sizeDelta={nameDelta} style={{ fontFamily: "SofiaSansExtraCondensed-SemiBold" }}>
                     {currentPlayer?.name ?? ""}
                   </CustomText>
                   <View style={styles.nameDivider} />
-                  <CustomText variant="p-small" className="text-center" textColor="#762a05" sizeDelta={2} style={{ fontFamily: "Onest-SemiBold" }}>
+                  <CustomText variant="p-small" className="text-center" textColor="#762a05" sizeDelta={smallDelta} style={{ fontFamily: "Onest-SemiBold" }}>
                     {`(${t("no_peeking")})`}
                   </CustomText>
                 </ImageBackground>
@@ -112,6 +129,9 @@ const PassDeviceGameplayScreen = () => {
             </Animated.View>
           </View>
 
+          {/* Tablets: no hands illustration. */}
+          {!tablet && (
+            <>
           <View style={{ height: gap }} />
 
           {/* Illustration */}
@@ -123,10 +143,13 @@ const PassDeviceGameplayScreen = () => {
             />
           </View>
 
+            </>
+          )}
+
           <View style={{ height: gap }} />
 
           {/* Button + hint */}
-          <View style={{ paddingHorizontal: padH, paddingBottom: insets.bottom + 16 }}>
+          <View style={[{ paddingHorizontal: padH, paddingBottom: insets.bottom + scaleOnce(16) }, tablet && { width: "100%", maxWidth: colMax, alignSelf: "center" }]}>
             <HoldToConfirmButton
               title={t("its_me")}
               horizontalPadding={Math.min(48, padH + 20)}
@@ -144,13 +167,13 @@ const PassDeviceGameplayScreen = () => {
             </View>
           </View>
 
-        </View>
+        </ScrollView>
       </SafeAreaView>
     </FullBleedStack>
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   container: {
     flex: 1,
     justifyContent: "flex-end",

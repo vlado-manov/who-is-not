@@ -25,6 +25,7 @@ import LocalDeathMatch from "./DeathMatch/LocalDeathMatch";
 import OnlineDeathMatch from "./DeathMatch/OnlineDeathMatch";
 import DmHowToPlayPhase from "./DeathMatch/phases/DmHowToPlayPhase";
 import DmIntroPhase from "./DeathMatch/phases/DmIntroPhase";
+import { createScaledStyles } from "../../utils/scale";
 
 type Nav = StackNavigationProp<GameStackParamList, "DeathMatch">;
 
@@ -176,7 +177,7 @@ export default function DeathMatchScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   root: {
     flex: 1,
     backgroundColor: "#0a0a0a",

@@ -8,6 +8,7 @@ import CamButton from "../../../../components/cam/CamButton";
 import CamText from "../../../../components/cam/CamText";
 import { DM_UI } from "../dm.constants";
 import type { DmFormat, DmSettings, DmVisibility } from "../dm.types";
+import { createScaledStyles, scaleOnce } from "../../../../utils/scale";
 
 type Props = {
   /** False online for the finalist who is not setting the duel up. */
@@ -75,7 +76,7 @@ export default function DmSettingsPhase({
     <View
       style={[
         styles.sheet,
-        { paddingTop: insets.top + 28, paddingBottom: insets.bottom + 20 },
+        { paddingTop: insets.top + scaleOnce(28), paddingBottom: insets.bottom + scaleOnce(20) },
       ]}
     >
       <View style={styles.header}>
@@ -132,7 +133,7 @@ export default function DmSettingsPhase({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   sheet: {
     flex: 1,
     backgroundColor: DM_UI.sheet,

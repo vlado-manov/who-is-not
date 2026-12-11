@@ -1,3 +1,4 @@
+import { createScaledStyles, useScale } from "../../utils/scale";
 import React from "react";
 import {
   View,
@@ -25,6 +26,7 @@ const toSrc = (img: string | ImageSourcePropType): ImageSourcePropType =>
 
 export default function HeroComponent({ item, size = 120, onPress, disabled }: Props) {
   const { t } = useTranslation();
+  const { sz } = useScale();
   const euros = item.discountPrice > 0 ? item.discountPrice : item.price;
   const price = useLocalizedPrice(unlockOf(item).storeProductId, Math.round(euros * 100));
 
@@ -36,7 +38,7 @@ export default function HeroComponent({ item, size = 120, onPress, disabled }: P
     >
       <LinearGradient
         colors={["#1e1033", "#2d1555"]}
-        style={[styles.card, { width: size + 32 }]}
+        style={[styles.card, { width: size + sz(32) }]}
       >
         {/* Premium crown */}
         <View style={styles.crownBadge}>
@@ -83,7 +85,7 @@ export default function HeroComponent({ item, size = 120, onPress, disabled }: P
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   wrap: {
     marginHorizontal: 6,
   },

@@ -11,6 +11,18 @@ import TermsScreen from "../screens/TermsScreen";
 import SupportScreen from "../screens/SupportScreen";
 import DevMultiplayerLabScreen from "../screens/dev/DevMultiplayerLabScreen";
 import DevButtonLabScreen from "../screens/dev/DevButtonLabScreen";
+import DevLabGate from "../components/dev/DevLabGate";
+
+const GatedMultiplayerLab = () => (
+  <DevLabGate>
+    <DevMultiplayerLabScreen />
+  </DevLabGate>
+);
+const GatedButtonLab = () => (
+  <DevLabGate>
+    <DevButtonLabScreen />
+  </DevLabGate>
+);
 import { Transitions } from "./transitions";
 
 const Stack = createStackNavigator<OnboardingStackParamList>();
@@ -102,24 +114,16 @@ export default function OnboardingStackNavigator() {
           cardOverlayEnabled: false,
         }}
       />
-      {__DEV__ && (
-        <Stack.Screen
-          name="DevMultiplayerLab"
-          component={DevMultiplayerLabScreen}
-          options={{
-            cardStyleInterpolator: Transitions.slideFromTop,
-          }}
-        />
-      )}
-      {__DEV__ && (
-        <Stack.Screen
-          name="DevButtonLab"
-          component={DevButtonLabScreen}
-          options={{
-            cardStyleInterpolator: Transitions.slideFromTop,
-          }}
-        />
-      )}
+      <Stack.Screen
+        name="DevMultiplayerLab"
+        component={GatedMultiplayerLab}
+        options={{ cardStyleInterpolator: Transitions.slideFromTop }}
+      />
+      <Stack.Screen
+        name="DevButtonLab"
+        component={GatedButtonLab}
+        options={{ cardStyleInterpolator: Transitions.slideFromTop }}
+      />
     </Stack.Navigator>
   );
 }

@@ -1,4 +1,5 @@
 // src/components/store/MembershipOwnedCard.tsx
+import { createScaledStyles } from "../../utils/scale";
 import React, { useEffect, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import type { StyleProp, ViewStyle } from "react-native";
@@ -139,7 +140,7 @@ function ManiacOwned({ lifetime, stamp }: { lifetime: boolean; stamp: Animated.V
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   outer: { marginHorizontal: 28, marginBottom: 8 + DROP, zIndex: 2, elevation: 2 },
   stub: {
     flexDirection: "row",

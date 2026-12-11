@@ -4,6 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import CustomText from "./CustomText";
 import AudioManager from "../../utils/audioManager";
+import { useScale, useScaledStyles } from "../../utils/scale";
 
 type Props = {
   onPress: () => void;
@@ -25,7 +26,9 @@ export default function ScreenBackButton({
   top,
 }: Props) {
   const insets = useSafeAreaInsets();
-  const topResolved = top ?? insets.top + 8;
+  const { sz } = useScale();
+  const styles = useScaledStyles(baseStyles);
+  const topResolved = top ?? insets.top + sz(8);
 
   return (
     <Pressable
@@ -33,11 +36,11 @@ export default function ScreenBackButton({
         AudioManager.playButtonClick();
         onPress();
       }}
-      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+      hitSlop={{ top: sz(8), bottom: sz(8), left: sz(8), right: sz(8) }}
       style={({ pressed }) => [
         styles.wrap,
         {
-          left,
+          left: sz(left),
           top: topResolved,
           opacity: pressed ? 0.85 : 1,
         },
@@ -48,7 +51,7 @@ export default function ScreenBackButton({
       <View style={styles.inner}>
         <Ionicons
           name="chevron-back"
-          size={22}
+          size={sz(22)}
           color="rgba(255,248,240,0.95)"
         />
         {label ? (
@@ -61,7 +64,7 @@ export default function ScreenBackButton({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   wrap: {
     position: "absolute",
     zIndex: 30,

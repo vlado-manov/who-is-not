@@ -17,6 +17,8 @@ type Props = {
   itemSize?: number;
   gap?: number;
   sidePadding?: number;
+  /** Tablets: a wrapped grid with more columns instead of a one-row slider. */
+  wrap?: boolean;
 };
 
 export default function HeroSliderComponent({
@@ -25,6 +27,7 @@ export default function HeroSliderComponent({
   itemSize = 118,
   gap = 22,
   sidePadding = 20,
+  wrap = false,
 }: Props) {
   const [index, setIndex] = useState(0);
 
@@ -35,6 +38,25 @@ export default function HeroSliderComponent({
     const i = Math.round(x / slotWidth);
     setIndex(i);
   };
+
+  if (wrap) {
+    return (
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          gap,
+          paddingHorizontal: sidePadding,
+          paddingVertical: 8,
+          justifyContent: "center",
+        }}
+      >
+        {data.map((item) => (
+          <HeroComponent key={item.id} item={item} size={itemSize} onPress={onSelect} />
+        ))}
+      </View>
+    );
+  }
 
   return (
     <View className="w-full">

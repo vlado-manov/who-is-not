@@ -1,5 +1,7 @@
+import { createScaledStyles } from "../../utils/scale";
 import {
   ActivityIndicator,
+  Alert,
   ImageSourcePropType,
   StyleSheet,
   TextInput,
@@ -8,6 +10,7 @@ import {
 } from "react-native";
 import React, { useEffect, useState } from "react";
 import { AntDesign } from "@expo/vector-icons";
+import { useTranslation } from "react-i18next";
 
 import CustomButton from "../common/CustomButton";
 import CustomText from "../common/CustomText";
@@ -15,14 +18,21 @@ import { images } from "../../../assets/images";
 import { TT } from "../../constants/tiktokTheme";
 import { useAuthStore } from "../../store/useUserStore";
 import { fetchDevLoginUsers } from "../../api/users";
+import {
+  authErrorKey,
+  isAppleSignInSupported,
+  signInWithApple,
+  signInWithGoogle,
+  type SocialSignInResult,
+} from "../../services/socialAuth";
 
 const toSrc = (img: string | ImageSourcePropType): ImageSourcePropType =>
   typeof img === "string" ? { uri: img } : (img as ImageSourcePropType);
 
 /** Sign-in options for a logged-out profile, as TikTok-style full-width buttons. */
 const ProfileLoginComponent = () => {
-  const signInGoogle = useAuthStore((s) => s.signInGoogle);
-  const signInApple = useAuthStore((s) => s.signInApple);
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
   const signInEmailPassword = useAuthStore((s) => s.signInEmailPassword);
   const [showLocalSignIn, setShowLocalSignIn] = useState(false);
   const [email, setEmail] = useState("");
@@ -32,7 +42,7 @@ const ProfileLoginComponent = () => {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!showLocalSignIn) return;
+    if (!__DEV__ || !showLocalSignIn) return;
     let active = true;
     fetchDevLoginUsers()
       .then((res) => {
@@ -50,6 +60,18 @@ const ProfileLoginComponent = () => {
       active = false;
     };
   }, [showLocalSignIn]);
+
+  const runSocial = async (signIn: () => Promise<SocialSignInResult>) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await signIn();
+    } catch (e) {
+      Alert.alert(t("auth_alert_title"), t(authErrorKey(e)));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const onLocalSignIn = async () => {
     if (!email.trim() || !password.trim()) {
@@ -69,33 +91,36 @@ const ProfileLoginComponent = () => {
 
   return (
     <View style={styles.root}>
-      <CustomText variant="p" style={styles.intro}>
-        Log in to save your progress & unlock achievements
-      </CustomText>
-
-      {/* White */}
+      {/* Apple's HIG: white button with a black logo on a dark background. iOS only. */}
+      {isAppleSignInSupported ? (
+        <CustomButton
+          title={t("auth_apple_sign_in")}
+          fullWidth
+          btnSize="md"
+          fontSize="sm"
+          solidColor="#FFFFFF"
+          titleColor="#000000"
+          iconNode={<AntDesign name="apple" size={20} color="#000000" />}
+          disabled={busy}
+          onPress={() => void runSocial(signInWithApple)}
+        />
+      ) : null}
       <CustomButton
-        title="Continue with Google"
+        title={t("auth_google_continue")}
         appearance="tertiary"
         fullWidth
         btnSize="md"
         fontSize="sm"
         icon={toSrc(images.googleIcon)}
         iconSize={20}
-        onPress={signInGoogle}
+        disabled={busy}
+        onPress={() => void runSocial(signInWithGoogle)}
       />
-      {/* Black with a hairline edge, as Apple's own button */}
-      <CustomButton
-        title="Continue with Apple"
-        fullWidth
-        btnSize="md"
-        fontSize="sm"
-        solidColor="#000000"
-        borderColor={TT.chipBorder}
-        borderWidth={1}
-        iconNode={<AntDesign name="apple" size={20} color={TT.text} />}
-        onPress={signInApple}
-      />
+      <CustomText variant="p-small" style={styles.note}>
+        {t("auth_optional_note")}
+      </CustomText>
+      {/* Email sign-in only exists for the seeded test accounts: never in a release build. */}
+      {__DEV__ ? (
       <CustomButton
         title="Sign in with email"
         appearance="secondary"
@@ -104,8 +129,9 @@ const ProfileLoginComponent = () => {
         fontSize="sm"
         onPress={() => setShowLocalSignIn((v) => !v)}
       />
+      ) : null}
 
-      {showLocalSignIn ? (
+      {__DEV__ && showLocalSignIn ? (
         <View style={styles.form}>
           <CustomText variant="p-small" style={styles.note}>
             Use seeded user email + password 123412341234
@@ -167,15 +193,11 @@ const ProfileLoginComponent = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   root: {
     // Same side margin as the profile cards.
     marginHorizontal: 16,
     gap: 12,
-  },
-  intro: {
-    textAlign: "center",
-    color: TT.text2,
   },
   form: {
     borderRadius: TT.cardRadius,
@@ -185,6 +207,7 @@ const styles = StyleSheet.create({
   },
   note: {
     color: TT.text2,
+    textAlign: "center",
   },
   input: {
     height: 44,

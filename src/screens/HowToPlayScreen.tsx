@@ -1,3 +1,4 @@
+import { createScaledStyles } from "../utils/scale";
 import React, { useRef, useState, useEffect } from "react";
 import {
   View,
@@ -534,7 +535,7 @@ const HTP = {
   dot: 6,
 } as const;
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   root: { flex: 1, backgroundColor: "#140304" },
   safe: { flex: 1, backgroundColor: "transparent" },
   pager: {

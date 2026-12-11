@@ -14,6 +14,15 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useTranslation } from "react-i18next";
 
 import AudioManager from "../../utils/audioManager";
+import { getScaleOnce } from "../../utils/scale";
+
+/**
+ * Keys scale with the tablet scale but never beyond 1.5, so the keyboard stays
+ * at most about 40% of the window height in landscape. Phones: exactly 1.
+ */
+const KB_SCALE = Math.min(getScaleOnce(), 1.5);
+const scaleOnce = (n: number): number =>
+  KB_SCALE === 1 ? n : Math.round(n * KB_SCALE * 2) / 2;
 import { TIKTOK_ACCENT, TIKTOK_ACCENT_PRESSED, TIKTOK_ON_ACCENT } from "../../constants/tiktokTheme";
 
 type Props = {
@@ -82,18 +91,18 @@ const SWITCH = "⇄";
 const CLOSE = "⌄";
 const CONFIRM = "✓";
 
-const KEY_HEIGHT = 52;
-const ROW_GAP = 8;
-const KEY_GAP = 6;
-const PANEL_PADDING = 10;
-const PANEL_RADIUS = 18;
+const KEY_HEIGHT = scaleOnce(52);
+const ROW_GAP = scaleOnce(8);
+const KEY_GAP = scaleOnce(6);
+const PANEL_PADDING = scaleOnce(10);
+const PANEL_RADIUS = scaleOnce(18);
 /** Height of the dark edge under a key that makes it look raised. */
-const KEY_DROP = 2;
+const KEY_DROP = scaleOnce(2);
 /** Space left and right of a full row, an inset (shorter) row and the digit pad. */
-const SIDE_FULL = 6;
-const SIDE_INSET = 20;
-const SIDE_NUMBER = 40;
-const NUMBER_KEY_GAP = 8;
+const SIDE_FULL = scaleOnce(6);
+const SIDE_INSET = scaleOnce(20);
+const SIDE_NUMBER = scaleOnce(40);
+const NUMBER_KEY_GAP = scaleOnce(8);
 const ROWS = 4;
 /** Hold backspace: wait, then delete repeatedly. */
 const REPEAT_DELAY_MS = 350;
@@ -326,7 +335,7 @@ const Key = memo(function Key({
         {icon ? (
           <Ionicons
             name={icon}
-            size={highlighted ? 28 : 24}
+            size={scaleOnce(highlighted ? 28 : 24)}
             color={
               isClose
                 ? COLORS.onAccent
@@ -666,7 +675,7 @@ function makeStyles(COLORS: KeyboardColors) {
     key: {
       height: KEY_HEIGHT - KEY_DROP,
       marginBottom: KEY_DROP,
-      borderRadius: 9,
+      borderRadius: scaleOnce(9),
       alignItems: "center",
       justifyContent: "center",
       backgroundColor: COLORS.key,
@@ -707,25 +716,25 @@ function makeStyles(COLORS: KeyboardColors) {
     keyLabel: {
       color: COLORS.label,
       fontFamily: COLORS.font,
-      fontSize: 22,
+      fontSize: scaleOnce(22),
     },
     keyLabelAction: {
       color: COLORS.labelMuted,
-      fontSize: 15,
-      letterSpacing: 0.5,
+      fontSize: scaleOnce(15),
+      letterSpacing: scaleOnce(0.5),
     },
     keyLabelSpace: {
       color: COLORS.labelMuted,
-      fontSize: 15,
-      letterSpacing: 0.4,
+      fontSize: scaleOnce(15),
+      letterSpacing: scaleOnce(0.4),
     },
     preview: {
       position: "absolute",
-      left: -7,
-      right: -7,
-      bottom: KEY_HEIGHT + 4,
-      height: 58,
-      borderRadius: 12,
+      left: -scaleOnce(7),
+      right: -scaleOnce(7),
+      bottom: KEY_HEIGHT + scaleOnce(4),
+      height: scaleOnce(58),
+      borderRadius: scaleOnce(12),
       alignItems: "center",
       justifyContent: "center",
       backgroundColor: COLORS.preview,
@@ -736,7 +745,7 @@ function makeStyles(COLORS: KeyboardColors) {
     previewLabel: {
       color: COLORS.previewLabel,
       fontFamily: COLORS.fontBold,
-      fontSize: 32,
+      fontSize: scaleOnce(32),
     },
   });
 }

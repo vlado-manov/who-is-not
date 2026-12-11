@@ -6,6 +6,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useTranslation } from "react-i18next";
 
 import AudioManager from "../../utils/audioManager";
+import { useScale, useScaledStyles } from "../../utils/scale";
 
 type Props = {
   /** 0 = the hero's classic look, 1.. = its skins. */
@@ -26,6 +27,8 @@ const WIGGLE_EVERY_MS = 3200;
  */
 export default function OutfitToggle({ index, total, locked, onPress }: Props) {
   const { t } = useTranslation();
+  const { sz } = useScale();
+  const styles = useScaledStyles(baseStyles);
   const pop = useRef(new Animated.Value(1)).current;
   const wiggle = useRef(new Animated.Value(0)).current;
   const glow = useRef(new Animated.Value(0)).current;
@@ -68,7 +71,7 @@ export default function OutfitToggle({ index, total, locked, onPress }: Props) {
         accessibilityRole="button"
         accessibilityLabel={t("hero_picker_outfit_a11y")}
         accessibilityValue={{ text: t("hero_picker_outfit_counter", { current: index + 1, total }) }}
-        hitSlop={10}
+        hitSlop={sz(10)}
         onPress={press}
       >
         {/* Soft pulsing halo behind the button. */}
@@ -100,7 +103,7 @@ export default function OutfitToggle({ index, total, locked, onPress }: Props) {
             style={styles.fill}
           >
             <View pointerEvents="none" style={styles.shine} />
-            <Ionicons name="shirt" size={28} color="#FFFFFF" style={styles.icon} />
+            <Ionicons name="shirt" size={sz(28)} color="#FFFFFF" style={styles.icon} />
           </LinearGradient>
           {/* Which look of how many. */}
           <View style={styles.counter}>
@@ -110,7 +113,7 @@ export default function OutfitToggle({ index, total, locked, onPress }: Props) {
           </View>
           {locked ? (
             <View style={styles.lockDot}>
-              <Ionicons name="lock-closed" size={11} color="#3A2400" />
+              <Ionicons name="lock-closed" size={sz(11)} color="#3A2400" />
             </View>
           ) : null}
         </Animated.View>
@@ -124,7 +127,7 @@ export default function OutfitToggle({ index, total, locked, onPress }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   root: {
     alignItems: "center",
     gap: 7,

@@ -1,6 +1,8 @@
 // src/screens/styles/heroPicker.styles.ts
 import { StyleSheet } from "react-native";
 
+import { scaleStyles } from "../../utils/scale";
+
 const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
 
@@ -12,12 +14,18 @@ const getArrowMetrics = (windowWidth: number) => {
   return { width, height, sideOffset };
 };
 
+/**
+ * Phone-size styles, scaled for tablets at the end. `quoteOverlayTop` already
+ * includes the (scaled) safe-area inset, so it is applied after scaling.
+ */
 export const createHeroPickerStyles = (
   quoteOverlayTop: number,
   windowWidth: number,
+  s: number = 1,
+  sz: (n: number) => number = (n) => n,
 ) => {
   const arrow = getArrowMetrics(windowWidth);
-  return StyleSheet.create({
+  const base = StyleSheet.create({
     stage: {
       position: "relative",
       width: "100%",
@@ -45,14 +53,14 @@ export const createHeroPickerStyles = (
       position: "absolute",
       left: arrow.sideOffset,
       top: "50%",
-      transform: [{ translateY: -arrow.height / 2 }],
+      transform: [{ translateY: -sz(arrow.height) / 2 }],
       zIndex: 50,
     },
     arrowRight: {
       position: "absolute",
       right: arrow.sideOffset,
       top: "50%",
-      transform: [{ translateY: -arrow.height / 2 }],
+      transform: [{ translateY: -sz(arrow.height) / 2 }],
       zIndex: 50,
     },
     arrowIcon: {
@@ -94,14 +102,14 @@ export const createHeroPickerStyles = (
       position: "absolute",
       bottom: -14,
       left: "50%",
-      transform: [{ translateX: -12 }],
+      transform: [{ translateX: -sz(12) }],
     },
     quoteBubbleTail: {
       width: 0,
       height: 0,
-      borderLeftWidth: 12,
-      borderRightWidth: 12,
-      borderTopWidth: 14,
+      borderLeftWidth: sz(12),
+      borderRightWidth: sz(12),
+      borderTopWidth: sz(14),
       borderLeftColor: "transparent",
       borderRightColor: "transparent",
       borderTopColor: "#FFFFFF",
@@ -121,7 +129,7 @@ export const createHeroPickerStyles = (
     },
     quoteOverlay: {
       position: "absolute",
-      top: quoteOverlayTop,
+      top: 0,
       left: 0,
       right: 0,
       alignItems: "center",
@@ -151,7 +159,7 @@ export const createHeroPickerStyles = (
     },
     heroCtaWrap: {
       marginTop: 14,
-      transform: [{ translateY: 6 }],
+      transform: [{ translateY: sz(6) }],
     },
     nameOverlay: {
       position: "absolute",
@@ -183,4 +191,9 @@ export const createHeroPickerStyles = (
       zIndex: 50,
     },
   });
+  const scaled = scaleStyles(base, s, sz);
+  return {
+    ...scaled,
+    quoteOverlay: { ...scaled.quoteOverlay, top: quoteOverlayTop },
+  };
 };

@@ -1,3 +1,4 @@
+import { createScaledStyles } from "../../utils/scale";
 import { View, TouchableOpacity, StyleSheet } from "react-native";
 import AppImage from "../AppImage";
 import React from "react";
@@ -50,7 +51,7 @@ const SingleProfileImagePickerComponent = ({ item, selected, unlocked = item.unl
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   wrapper: {
     width: AVATAR_SIZE,
     height: AVATAR_SIZE,

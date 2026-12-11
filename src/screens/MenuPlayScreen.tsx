@@ -33,6 +33,7 @@ import AppImage from "../components/AppImage";
 import { trackPlayerSessionStarted } from "../api/analytics";
 import { useResponsive } from "../utils/responsive";
 import { useProfileAvatarSource } from "../hooks/useProfileAvatarSource";
+import { useCanUseDevLab } from "../hooks/useCanUseDevLab";
 import ScreenTopBar, {
   SCREEN_TOP_BAR_GUTTER,
   ScreenTopButton,
@@ -46,6 +47,8 @@ import MenuModeReveal, {
   type MenuModeOption,
 } from "../components/menu/MenuModeReveal";
 import MenuModeTile from "../components/menu/MenuModeTile";
+import ContentColumn from "../components/common/ContentColumn";
+import { useScale, useScaledStyles } from "../utils/scale";
 
 type OnbNav = StackNavigationProp<OnboardingStackParamList, "MenuPlay">;
 type RootNav = StackNavigationProp<RootStackParamList>;
@@ -105,6 +108,7 @@ const LOGO_RAISE = 44;
 
 const MenuPlayScreen = () => {
   const { t, i18n } = useTranslation();
+  const canUseDevLab = useCanUseDevLab();
   const navigation = useNavigation<Nav>();
   const { openUserSettings } = useUserSettingsSheet();
   const [joinModalVisible, setJoinModalVisible] = useState(false);
@@ -112,6 +116,8 @@ const MenuPlayScreen = () => {
   /** The mode whose options sheet is open. */
   const [reveal, setReveal] = useState<"online" | "party" | null>(null);
   const insets = useSafeAreaInsets();
+  const { sz } = useScale();
+  const styles = useScaledStyles(baseStyles);
   const profileImage = useProfileAvatarSource();
 
   // Menu music. The very first time the app opens, the start-up loader starts
@@ -137,7 +143,7 @@ const MenuPlayScreen = () => {
     windowHeight,
     windowWidth,
     isShortScreen,
-    isTablet,
+    isLandscapeTablet,
   } = useResponsive();
 
   const menuLayout = useMemo(() => {
@@ -148,9 +154,9 @@ const MenuPlayScreen = () => {
         btnSize: "md" as const,
         fontSize: "sm" as const,
         fontSizePx: undefined as number | undefined,
-        gap: 24,
-        sectionMarginTop: 28,
-        sectionPaddingTop: 12,
+        gap: sz(24),
+        sectionMarginTop: sz(28),
+        sectionPaddingTop: sz(12),
         iconScale: 1,
         titleMinFontScale: undefined as number | undefined,
       };
@@ -160,13 +166,13 @@ const MenuPlayScreen = () => {
       btnSize: veryTight ? ("xs" as const) : ("sm" as const),
       fontSize: "xs" as const,
       fontSizePx: veryTight ? 15 : 16,
-      gap: veryTight ? 12 : 16,
-      sectionMarginTop: veryTight ? 14 : 20,
-      sectionPaddingTop: veryTight ? 6 : 10,
+      gap: sz(veryTight ? 12 : 16),
+      sectionMarginTop: sz(veryTight ? 14 : 20),
+      sectionPaddingTop: sz(veryTight ? 6 : 10),
       iconScale: veryTight ? 0.68 : 0.78,
       titleMinFontScale: veryTight ? 0.4 : 0.46,
     };
-  }, [windowWidth, windowHeight, isShortScreen]);
+  }, [windowWidth, windowHeight, isShortScreen, sz]);
 
   const s = menuLayout.iconScale;
 
@@ -189,7 +195,7 @@ const MenuPlayScreen = () => {
   const logoScale =
     (i18n.language.startsWith("en") ? 1 : LOCALIZED_LOGO_SCALE) *
     // Every logo is drawn a few points wider than the shared logo box.
-    ((logo.width + LOGO_EXTRA_WIDTH) / logo.width);
+    ((logo.width + sz(LOGO_EXTRA_WIDTH)) / logo.width);
 
   // Tapping the logo turns the sound on or off, and the logo hops.
   const logoHop = useRef(new Animated.Value(0)).current;
@@ -217,18 +223,27 @@ const MenuPlayScreen = () => {
   // The art has a wide transparent margin around the card, so the pair is laid
   // out by what is actually drawn: the drawn cards span the screen minus a
   // small margin, and the boxes overlap so the drawn cards nearly touch.
-  const tilesWidth = Math.min(windowWidth, isTablet ? 640 : 480);
+  // Landscape iPad: the cards get the right half, and are capped so a card (and
+  // so its whole drawn art) always fits the short height.
+  const tilesWidth = isLandscapeTablet
+    ? Math.min(
+        windowWidth * 0.52,
+        (windowHeight * 0.52 * CARD_ASPECT) /
+          (CARD_PAIR_SCALE / (1 + PARTY_CARD_SCALE * (1 - PARTY_ART_LEFT) - CARD_OVERLAP_RATIO - ONLINE_ART_RIGHT)) +
+          sz(CARD_SCREEN_MARGIN) * 2,
+      )
+    : Math.min(windowWidth, sz(480));
   const pairCard = Math.floor(
-    (CARD_PAIR_SCALE * (tilesWidth - CARD_SCREEN_MARGIN * 2)) /
+    (CARD_PAIR_SCALE * (tilesWidth - sz(CARD_SCREEN_MARGIN) * 2)) /
       (1 +
         PARTY_CARD_SCALE * (1 - PARTY_ART_LEFT) -
         CARD_OVERLAP_RATIO -
         ONLINE_ART_RIGHT),
   );
-  const sideBySide = pairCard >= TILE_MIN_SIZE;
+  const sideBySide = pairCard >= sz(TILE_MIN_SIZE);
   const cardWidth = sideBySide
     ? pairCard
-    : Math.min(tilesWidth, TILE_MAX_SINGLE);
+    : Math.min(tilesWidth, sz(TILE_MAX_SINGLE));
   const cardOverlap = Math.round(cardWidth * CARD_OVERLAP_RATIO);
   // The Party card is drawn a little smaller than the Online card.
   const partyWidth = sideBySide
@@ -310,53 +325,17 @@ const MenuPlayScreen = () => {
     },
   ];
 
-  return (
-    <FullBleedStack
-      rootStyle={styles.root}
-      backdrop={
-        <ImageBackgroundWithLoadGate
-          source={MENU_BACKGROUND}
-          style={StyleSheet.absoluteFill}
-          resizeMode="cover"
-          // Softer, darker background so the cards and logo stand out.
-          blurIntensity={25}
-        >
-          <View pointerEvents="none" style={styles.backgroundDim} />
-          <WarmBubblesOverlay variant="normal" />
-        </ImageBackgroundWithLoadGate>
-      }
-    >
-      <SafeAreaView style={styles.safe} edges={["left", "right"]}>
-        <ScreenTopBar
-          horizontalPadding={horizontalPadding}
-          topIconSize={topIconSize}
-          showBack={false}
-          onSettings={() => openUserSettings()}
-          onProfile={() => navigation.navigate("Profile")}
-          onStore={() => navigation.navigate("Store")}
-          storeAccessibilityLabel={t("menu_store_btn")}
-          profileImage={profileImage}
-          settingsOnLeft
-        />
-
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={{
-            flexGrow: 1,
-            paddingHorizontal: TILE_SIDE_PADDING,
-            paddingBottom: 16,
-          }}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
+  const logoNode = (
           <View
             style={{
               alignItems: "center",
               // Higher than on the other menus: right under the top buttons.
-              marginTop: Math.max(
-                insets.top + 30,
-                logoBlockMarginTop - LOGO_RAISE,
-              ),
+              marginTop: isLandscapeTablet
+                ? 0
+                : Math.max(
+                    insets.top + sz(30),
+                    logoBlockMarginTop - sz(LOGO_RAISE),
+                  ),
             }}
           >
             <Pressable onPress={toggleSound}>
@@ -399,7 +378,7 @@ const MenuPlayScreen = () => {
                       {
                         translateY: logoHop.interpolate({
                           inputRange: [0, 1],
-                          outputRange: [0, -LOGO_HOP_HEIGHT],
+                          outputRange: [0, -sz(LOGO_HOP_HEIGHT)],
                         }),
                       },
                       {
@@ -420,17 +399,17 @@ const MenuPlayScreen = () => {
               </View>
             </Pressable>
           </View>
+  );
 
-          <View
+  const tilesNode = (
+          <ContentColumn
             style={{
-              width: "100%",
-              maxWidth: isTablet ? 640 : 480,
-              alignSelf: "center",
               gap: menuLayout.gap,
-              marginTop: menuLayout.sectionMarginTop,
-              flexGrow: 1,
+              marginTop: isLandscapeTablet ? 0 : menuLayout.sectionMarginTop,
+              flexGrow: isLandscapeTablet ? 0 : 1,
               paddingTop: menuLayout.sectionPaddingTop,
-              paddingBottom: 8,
+              paddingBottom: sz(8),
+              ...(isLandscapeTablet ? { maxWidth: tilesWidth } : null),
             }}
           >
             <View
@@ -466,7 +445,7 @@ const MenuPlayScreen = () => {
                         styles.cardBack,
                         {
                           marginLeft: -cardOverlap,
-                          transform: [{ translateX: ONLINE_CARD_NUDGE }],
+                          transform: [{ translateX: sz(ONLINE_CARD_NUDGE) }],
                         },
                       ]
                     : undefined
@@ -474,7 +453,72 @@ const MenuPlayScreen = () => {
                 onPress={() => setReveal("online")}
               />
             </View>
-          </View>
+          </ContentColumn>
+  );
+
+  return (
+    <FullBleedStack
+      rootStyle={styles.root}
+      backdrop={
+        <ImageBackgroundWithLoadGate
+          source={MENU_BACKGROUND}
+          style={StyleSheet.absoluteFill}
+          resizeMode="cover"
+          // Softer, darker background so the cards and logo stand out.
+          blurIntensity={25}
+        >
+          <View pointerEvents="none" style={styles.backgroundDim} />
+          <WarmBubblesOverlay variant="normal" />
+        </ImageBackgroundWithLoadGate>
+      }
+    >
+      <SafeAreaView style={styles.safe} edges={["left", "right"]}>
+        <ScreenTopBar
+          horizontalPadding={horizontalPadding}
+          topIconSize={topIconSize}
+          showBack={false}
+          onSettings={() => openUserSettings()}
+          onProfile={() => navigation.navigate("Profile")}
+          onStore={() => navigation.navigate("Store")}
+          storeAccessibilityLabel={t("menu_store_btn")}
+          profileImage={profileImage}
+          settingsOnLeft
+        />
+
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={{
+            flexGrow: 1,
+            paddingHorizontal: TILE_SIDE_PADDING,
+            paddingBottom: sz(16),
+          }}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+{isLandscapeTablet ? (
+            <View
+              style={{
+                flex: 1,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
+                paddingTop: insets.top + topIconSize + sz(16),
+                gap: sz(24),
+              }}
+            >
+              <View style={{ flex: 1, alignItems: "center" }}>
+                {logoNode}
+              </View>
+              <View style={{ flex: 1.1, alignItems: "center", overflow: "visible" }}>
+                {tilesNode}
+              </View>
+            </View>
+          ) : (
+            <>
+              {logoNode}
+              {tilesNode}
+            </>
+          )}
         </ScrollView>
 
         <View
@@ -482,7 +526,7 @@ const MenuPlayScreen = () => {
             styles.languageDock,
             {
               paddingBottom:
-                Math.max(insets.bottom, 12) +
+                Math.max(insets.bottom, sz(12)) +
                 (isShortScreen ? 28 : 0) +
                 (Platform.OS === "android" ? 24 : 0),
               paddingHorizontal: horizontalPadding,
@@ -495,16 +539,16 @@ const MenuPlayScreen = () => {
           <LanguageSelector />
         </View>
 
-        {__DEV__ && (
+        {canUseDevLab && (
           <View
             style={[
               styles.devButton,
-              { bottom: Math.max(insets.bottom, 12) + 4 },
+              { bottom: Math.max(insets.bottom, sz(12)) + sz(4) },
             ]}
           >
             <ScreenTopButton
               icon="bug-outline"
-              label="Dev: multiplayer screen lab"
+              label={t("dev_lab_label")}
               onPress={() => navigation.navigate("DevMultiplayerLab")}
             />
           </View>
@@ -550,7 +594,7 @@ const MenuPlayScreen = () => {
 
 export default MenuPlayScreen;
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   backgroundDim: {
     ...StyleSheet.absoluteFill,
     backgroundColor: "rgba(0,0,0,0.25)",

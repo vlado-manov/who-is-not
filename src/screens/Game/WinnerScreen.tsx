@@ -57,6 +57,7 @@ import { backgrounds } from "../../../assets/backgrounds";
 import { lottie } from "../../../assets/lottie";
 import { useReportGameCompletion } from "../../hooks/useReportGameCompletion";
 import WinnerAmbienceOverlay from "../../components/game/WinnerAmbienceOverlay";
+import { createScaledStyles, useScale, scaleOnce } from "../../utils/scale";
 
 type Nav = StackNavigationProp<GameStackParamList, "Winner">;
 
@@ -95,8 +96,10 @@ export default function WinnerScreen() {
   const insets = useSafeAreaInsets();
   const { i18n, t } = useTranslation();
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
-  const isTablet = windowWidth >= 768 && windowWidth > windowHeight;
-  const tabletBtnPad = isTablet ? Math.max(8, Math.floor((windowWidth - 560) / 2)) : 8;
+  const { sz } = useScale();
+  const isTablet = Math.min(windowWidth, windowHeight) >= 768;
+  const isLandscapeTablet = isTablet && windowWidth > windowHeight;
+  const tabletBtnPad = isTablet ? Math.max(8, Math.floor((windowWidth - sz(560)) / 2)) : 8;
   usePreventBack();
 
   const players = useGameStore((s) => s.players);
@@ -311,6 +314,9 @@ export default function WinnerScreen() {
     [windowHeight],
   );
   /** Stage vertical offset from screen bottom (percentage of screen height). */
+  const platformSideBleed = isTablet
+    ? Math.max(0, (windowWidth - Math.min(windowWidth, scaleOnce(560))) / 2)
+    : 0;
   const platformBottomOffset = useMemo(
     () => Math.round(windowHeight * WINNER_PLATFORM_BOTTOM_PCT),
     [windowHeight],
@@ -1023,7 +1029,7 @@ export default function WinnerScreen() {
   return (
     <SafeAreaView className="flex-1" edges={["right", "left"]}>
       <ImageBackground
-        source={{ uri: isTablet ? WINNER_BG_TABLET_URI : WINNER_BG_URI }}
+        source={{ uri: isLandscapeTablet ? WINNER_BG_TABLET_URI : WINNER_BG_URI }}
         style={styles.bg}
         resizeMode="cover"
       >
@@ -1111,7 +1117,7 @@ export default function WinnerScreen() {
               styles.mainStageLayout,
               {
                 paddingTop: insets.top + titleTopOffset,
-                paddingHorizontal: 8,
+                paddingHorizontal: scaleOnce(8),
               },
               isTablet && styles.mainStageLayoutTablet,
             ]}
@@ -1155,13 +1161,17 @@ export default function WinnerScreen() {
             </Animated.View>
 
             <View style={[styles.stageWrap, { marginTop: stageTopOffset }]}>
+              {/* Tablets: no platform under the winner. */}
+              {!isTablet && (
               <View
                 pointerEvents="none"
                 style={[
                   styles.winnerPlatformWrap,
                   {
-                    left: -8 - insets.left,
-                    right: -8 - insets.right,
+                    // Tablets: the stage column is narrower than the screen, so
+                    // the platform bleeds out to both screen edges (no corners).
+                    left: -8 - insets.left - platformSideBleed,
+                    right: -8 - insets.right - platformSideBleed,
                     height: winnerPlatformHeight,
                     bottom: platformBottomOffset,
                   },
@@ -1174,6 +1184,7 @@ export default function WinnerScreen() {
                   style={styles.winnerPlatform}
                 />
               </View>
+              )}
 
               <Animated.View
                 style={[
@@ -1285,7 +1296,7 @@ export default function WinnerScreen() {
               style={[
                 styles.revealButtonWrap,
                 {
-                  bottom: insets.bottom + 40,
+                  bottom: insets.bottom + scaleOnce(40),
                   paddingHorizontal: tabletBtnPad,
                   opacity: revealBtnOpacity,
                   transform: [{ translateY: revealBtnY }],
@@ -1302,7 +1313,7 @@ export default function WinnerScreen() {
                       }),
                     },
                   ],
-                  marginBottom: 12,
+                  marginBottom: scaleOnce(12),
                 }}
               >
                 <Animated.View
@@ -1317,7 +1328,7 @@ export default function WinnerScreen() {
                   <ImageBackground
                     source={backgrounds.bg005}
                     resizeMode="stretch"
-                    imageStyle={{ borderRadius: 18 }}
+                    imageStyle={{ borderRadius: scaleOnce(18) }}
                     style={styles.congratsNameplate}
                   >
                     <CustomText
@@ -1377,7 +1388,7 @@ export default function WinnerScreen() {
                   <ImageBackground
                     source={backgrounds.bg005}
                     resizeMode="stretch"
-                    imageStyle={{ borderRadius: 18 }}
+                    imageStyle={{ borderRadius: scaleOnce(18) }}
                     style={styles.surprisePlate}
                   >
                     <Animated.View
@@ -1484,7 +1495,7 @@ export default function WinnerScreen() {
                     {t("winner_waiting_host")}
                   </CustomText>
                 ) : (
-                  <View style={{ gap: 12 }}>
+                  <View style={{ gap: scaleOnce(12) }}>
                     <CustomButton
                       title={t("winner_start_new_game_btn")}
                       fullWidth
@@ -1537,7 +1548,7 @@ export default function WinnerScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   waitingFactHint: {
     position: "absolute",
     bottom: 120,

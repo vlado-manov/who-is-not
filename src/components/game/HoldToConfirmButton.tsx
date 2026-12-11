@@ -13,6 +13,7 @@ import {
 import CustomButton from "../common/CustomButton";
 import { backgrounds } from "../../../assets/backgrounds";
 import AudioManager from "../../utils/audioManager";
+import { createScaledStyles, tabletButtonWidthStyle, useScale } from "../../utils/scale";
 
 type Props = {
   title: string;
@@ -50,6 +51,7 @@ export default function HoldToConfirmButton({
   radius = BUTTON_RADIUS,
   style,
 }: Props) {
+  const { s, sz } = useScale();
   const progress = useRef(new Animated.Value(0)).current;
   const doneRef = useRef(false);
   const [width, setWidth] = useState(0);
@@ -94,7 +96,9 @@ export default function HoldToConfirmButton({
         doneRef.current = true;
         onConfirm();
       }}
-      style={style}
+      // Same width cap as the button inside, so the measured width (and the fill)
+      // is exactly the button's own width.
+      style={[tabletButtonWidthStyle(s, sz, style), style]}
       onPressIn={start}
       onPressOut={release}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
@@ -123,7 +127,7 @@ export default function HoldToConfirmButton({
             fullWidth
           />
         )}
-        <View style={[styles.fillClip, { borderRadius: radius }]}>
+        <View style={[styles.fillClip, { borderRadius: sz(radius) }]}>
           <Animated.View
             style={[
               styles.fill,
@@ -146,7 +150,7 @@ export default function HoldToConfirmButton({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   fillClip: {
     ...StyleSheet.absoluteFill,
     borderRadius: BUTTON_RADIUS,

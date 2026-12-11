@@ -2,17 +2,16 @@
 import React, { useEffect, useRef } from "react";
 import {
   Animated,
-  Dimensions,
   Easing,
   StyleSheet,
   View,
+  useWindowDimensions,
 } from "react-native";
 import AppImage from "./AppImage";
 import { LinearGradient } from "expo-linear-gradient";
 import { images } from "../../assets/images";
 import AudioManager from "../utils/audioManager";
 
-const { height: H, width: W } = Dimensions.get("window");
 const OVERSHOOT_PX = 120;
 
 type Props = {
@@ -26,6 +25,7 @@ export default function ClosingCurtainOverlay({
   onDone,
   durationMs = 2400,
 }: Props) {
+  const { width: W, height: H } = useWindowDimensions();
   const topY = useRef(new Animated.Value(-H / 2 - OVERSHOOT_PX)).current;
   const botY = useRef(new Animated.Value(H / 2 + OVERSHOOT_PX)).current;
   const gradientOpacity = useRef(new Animated.Value(0.15)).current;

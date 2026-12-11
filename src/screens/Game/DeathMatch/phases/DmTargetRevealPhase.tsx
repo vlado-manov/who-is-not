@@ -44,11 +44,12 @@ export default function DmTargetRevealPhase({
           />
         ) : undefined
       }
-    >
-      <DmTargetCard
-        targetMs={targetMs}
-        badge={blind ? t("deathmatch_blind_badge") : undefined}
-      />
-    </DmFrame>
+      left={
+        <DmTargetCard
+          targetMs={targetMs}
+          badge={blind ? t("deathmatch_blind_badge") : undefined}
+        />
+      }
+    />
   );
 }

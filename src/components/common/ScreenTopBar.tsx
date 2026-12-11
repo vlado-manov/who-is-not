@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import AppImage from "../AppImage";
 import AudioManager from "../../utils/audioManager";
+import { useScale, useScaledStyles } from "../../utils/scale";
 
 export type ScreenTopBarVariant = "default" | "soloBackFromCenter";
 
@@ -74,6 +75,8 @@ const SPIN_MS: Partial<Record<TopButtonTone, number>> = { settings: 9000, dice: 
 
 /** A glossy candy tile; the gear turns slowly, the dice keeps rolling, the bag hops now and then. */
 function CandyButton({ tone, pressed }: { tone: Exclude<TopButtonTone, "default">; pressed: boolean }) {
+  const { sz } = useScale();
+  const styles = useScaledStyles(baseStyles);
   const look = CANDY[tone];
   const idle = useRef(new Animated.Value(0)).current;
 
@@ -100,23 +103,23 @@ function CandyButton({ tone, pressed }: { tone: Exclude<TopButtonTone, "default"
       ? { transform: [{ rotate: idle.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }] }
       : {
           transform: [
-            { translateY: idle.interpolate({ inputRange: [0, 1], outputRange: [0, -5] }) },
+            { translateY: idle.interpolate({ inputRange: [0, 1], outputRange: [0, -sz(5)] }) },
             { rotate: idle.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "-10deg"] }) },
           ],
         };
 
   return (
-    <View style={[styles.candy, { boxShadow: `0px ${pressed ? 1 : 4}px 0px ${look.edge}` }, pressed && styles.candyPressed]}>
+    <View style={[styles.candy, { boxShadow: `0px ${sz(pressed ? 1 : 4)}px 0px ${look.edge}` }, pressed && styles.candyPressed]}>
       <LinearGradient colors={look.colors} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={styles.candyFill}>
         {/* Glossy highlight across the top. */}
         <View pointerEvents="none" style={styles.candyShine} />
         <Animated.View style={iconMotion}>
-          <Ionicons name={look.icon} size={ICON + 2} color="#FFFFFF" style={styles.candyIcon} />
+          <Ionicons name={look.icon} size={sz(ICON + 2)} color="#FFFFFF" style={styles.candyIcon} />
         </Animated.View>
       </LinearGradient>
       {tone === "store" ? (
         <View pointerEvents="none" style={styles.candySpark}>
-          <Ionicons name="sparkles" size={13} color="#FFE45C" />
+          <Ionicons name="sparkles" size={sz(13)} color="#FFE45C" />
         </View>
       ) : null}
     </View>
@@ -129,6 +132,8 @@ function CandyButton({ tone, pressed }: { tone: Exclude<TopButtonTone, "default"
  * person badge, matching the candy buttons.
  */
 function ProfileAvatar({ image, pressed }: { image: ImageSourcePropType; pressed: boolean }) {
+  const { sz } = useScale();
+  const styles = useScaledStyles(baseStyles);
   const spin = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const loop = Animated.loop(
@@ -166,7 +171,7 @@ function ProfileAvatar({ image, pressed }: { image: ImageSourcePropType; pressed
         <View pointerEvents="none" style={styles.avatarShine} />
       </View>
       <View pointerEvents="none" style={styles.avatarBadge}>
-        <Ionicons name="person" size={11} color="#FFFFFF" />
+        <Ionicons name="person" size={sz(11)} color="#FFFFFF" />
       </View>
     </View>
   );
@@ -185,6 +190,8 @@ export function ScreenTopButton({
   tone?: TopButtonTone;
 }) {
   const [pressed, setPressed] = useState(false);
+  const { sz } = useScale();
+  const styles = useScaledStyles(baseStyles);
 
   if (tone !== "default") {
     return (
@@ -218,7 +225,7 @@ export function ScreenTopButton({
     >
       {/* Styled on a plain View: the tile must not depend on Pressable's style. */}
       <View style={[styles.button, pressed && styles.pressed]}>
-        <Ionicons name={icon} size={ICON} color="#FFFFFF" />
+        <Ionicons name={icon} size={sz(ICON)} color="#FFFFFF" />
       </View>
     </Pressable>
   );
@@ -242,13 +249,15 @@ export default function ScreenTopBar({
   variant = "default",
 }: Props) {
   const insets = useSafeAreaInsets();
+  const { sz } = useScale();
+  const styles = useScaledStyles(baseStyles);
   const backOnly = variant === "soloBackFromCenter";
   const [avatarPressed, setAvatarPressed] = useState(false);
 
   return (
     <View
       pointerEvents="box-none"
-      style={[styles.bar, { top: insets.top + TOP_GAP }]}
+      style={[styles.bar, { top: insets.top + sz(TOP_GAP) }]}
     >
       <View style={styles.group}>
         {showBack && onBack && (
@@ -312,7 +321,7 @@ export default function ScreenTopBar({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   bar: {
     position: "absolute",
     left: 0,

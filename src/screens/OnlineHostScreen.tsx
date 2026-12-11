@@ -87,6 +87,7 @@ import {
   type LockReason,
 } from "../game/playerLimits";
 import PlayerLimitSheet from "../components/premium/PlayerLimitSheet";
+import { createScaledStyles, useScale, scaleOnce } from "../utils/scale";
 
 type Nav = StackNavigationProp<CreateGameStackParamList, "OnlineHost">;
 
@@ -99,6 +100,7 @@ const isMainPack = (slug: string) => slug === "main" || slug === "main-pack";
 
 export default function OnlineHostScreen() {
   const { t, i18n } = useTranslation();
+  const { sz } = useScale();
   const {
     horizontalPadding,
     topIconSize,
@@ -628,7 +630,7 @@ export default function OnlineHostScreen() {
             }}
             keyboardShouldPersistTaps="handled"
           >
-            <View style={[styles.column, isTablet && { maxWidth: 560 }]}>
+            <View style={[styles.column, isTablet && { maxWidth: sz(560) }]}>
               <View
                 style={{
                   paddingHorizontal: horizontalPadding,
@@ -641,7 +643,7 @@ export default function OnlineHostScreen() {
                   logoWidth={logo.width}
                   logoHeight={logo.height}
                   overlayLayout={storeIconOverlay}
-                  marginTop={Math.max(0, logoBlockMarginTop - LOGO_LIFT)}
+                  marginTop={Math.max(0, logoBlockMarginTop - sz(LOGO_LIFT))}
                   onPress={toggleSound}
                 />
               </View>
@@ -669,7 +671,7 @@ export default function OnlineHostScreen() {
                         <LightPlate
                           source={backgrounds.bg005}
                           resizeMode="stretch"
-                          imageStyle={{ borderRadius: 18 }}
+                          imageStyle={{ borderRadius: scaleOnce(18) }}
                           style={styles.namePlate}
                         >
                           <View style={styles.namePlateContent}>
@@ -895,7 +897,7 @@ export default function OnlineHostScreen() {
                     </View>
                     <View
                       style={[
-                        { paddingHorizontal: 24, marginTop: 8 },
+                        { paddingHorizontal: scaleOnce(24), marginTop: scaleOnce(8) },
                         styles.ctaBelowSettings,
                       ]}
                     >
@@ -933,7 +935,7 @@ export default function OnlineHostScreen() {
                         <LightPlate
                           source={backgrounds.bg005}
                           resizeMode="stretch"
-                          imageStyle={{ borderRadius: 18 }}
+                          imageStyle={{ borderRadius: scaleOnce(18) }}
                           style={styles.namePlate}
                         >
                           <View style={styles.namePlateContent}>
@@ -1115,7 +1117,7 @@ export default function OnlineHostScreen() {
                                       style={[
                                         StyleSheet.absoluteFill,
                                         {
-                                          borderRadius: 10,
+                                          borderRadius: scaleOnce(10),
                                           backgroundColor: "#FFFFFF",
                                           opacity: slotGlow[i],
                                         },
@@ -1142,7 +1144,7 @@ export default function OnlineHostScreen() {
                           <LightPlate
                             source={backgrounds.bg005}
                             resizeMode="stretch"
-                            imageStyle={{ borderRadius: 18 }}
+                            imageStyle={{ borderRadius: scaleOnce(18) }}
                             style={styles.namePlate}
                           >
                             <View style={styles.namePlateContent}>
@@ -1238,7 +1240,7 @@ export default function OnlineHostScreen() {
               <LightPlate
                 source={backgrounds.bg005}
                 resizeMode="stretch"
-                imageStyle={{ borderRadius: 14 }}
+                imageStyle={{ borderRadius: scaleOnce(14) }}
                 style={styles.copyToastPlate}
               >
                 <CustomText
@@ -1266,7 +1268,7 @@ export default function OnlineHostScreen() {
                   <LightPlate
                     source={backgrounds.bg005}
                     resizeMode="stretch"
-                    imageStyle={{ borderRadius: 18 }}
+                    imageStyle={{ borderRadius: scaleOnce(18) }}
                     style={[styles.plateModalCard, { width: plateModalWidth }]}
                   >
                     <CustomText
@@ -1319,7 +1321,7 @@ export default function OnlineHostScreen() {
                   <LightPlate
                     source={backgrounds.bg005}
                     resizeMode="stretch"
-                    imageStyle={{ borderRadius: 18 }}
+                    imageStyle={{ borderRadius: scaleOnce(18) }}
                     style={[styles.plateModalCard, { width: plateModalWidth }]}
                   >
                     <CustomText
@@ -1340,7 +1342,7 @@ export default function OnlineHostScreen() {
                     <Pressable
                       style={[
                         styles.modalPrimaryBtn,
-                        { marginTop: 12, alignSelf: "stretch" },
+                        { marginTop: scaleOnce(12), alignSelf: "stretch" },
                       ]}
                       onPress={dismissRoomEndedAndExit}
                     >
@@ -1368,7 +1370,7 @@ export default function OnlineHostScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   column: {
     width: "100%",
     flexGrow: 1,

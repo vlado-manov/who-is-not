@@ -1,3 +1,4 @@
+import { createScaledStyles } from "../utils/scale";
 import React, { useMemo, useRef, useEffect } from "react";
 import {
   View,
@@ -41,6 +42,7 @@ import CamNavBar from "../components/cam/CamNavBar";
 import { UiStyleProvider } from "../context/UiStyleContext";
 import { useUserSettingsSheet } from "../context/UserSettingsModalContext";
 import { useResponsive } from "../utils/responsive";
+import { useScale } from "../utils/scale";
 import { useHeroesStore } from "../store/useHeroesStore";
 import { useDemoUnlocks } from "../store/useDemoUnlocks";
 import { isUnlockedFor, unlockOf } from "../game/unlocks";
@@ -129,7 +131,7 @@ function SectionHeader({
   );
 }
 
-const sectionHeaderStyles = StyleSheet.create({
+const sectionHeaderStyles = createScaledStyles({
   wrap: { marginHorizontal: 20, marginTop: 36, marginBottom: 16 },
   numberRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   number: {
@@ -648,12 +650,27 @@ function SupportCard({ onDonate }: { onDonate: () => void }) {
     ).start();
   }, [fadeAnim, pulseAnim]);
 
-  // icon occupies 40% of card inner width (card = capped width - 40 due to marginH 20 each side)
-  const effectiveW = Math.min(screenW, 560);
-  const iconW = (effectiveW - 40) * 0.4;
+  // Phones: the icon is 40% of the card's inner width (as before). Tablets: the
+  // card is measured (it may sit in the left half of the landscape store) and the
+  // icon takes a third of it, capped, so text and button keep room.
+  const { s: uiScale, sz: sz0 } = useScale();
+  const [cardW, setCardW] = React.useState(0);
+  const effectiveW = Math.min(screenW, sz0(640));
+  const iconW =
+    uiScale > 1 && cardW > 0
+      ? Math.min(cardW * 0.32, sz0(170))
+      : (effectiveW - sz0(40)) * 0.4;
 
   return (
-    <Animated.View style={[supportStyles.wrap, { opacity: fadeAnim }]}>
+    <Animated.View
+      // Tablets: 100% of its column.
+      style={[
+        supportStyles.wrap,
+        uiScale > 1 && { marginHorizontal: 0 },
+        { opacity: fadeAnim },
+      ]}
+      onLayout={(e) => setCardW(e.nativeEvent.layout.width)}
+    >
       <View style={supportStyles.inner}>
         {/* Donate icon — 40% width */}
         <Animated.View
@@ -717,7 +734,8 @@ const StoreScreen = () => {
   const navigation = useNavigation<Nav>();
   const { openUserSettings } = useUserSettingsSheet();
   const { t } = useTranslation();
-  const { isTablet } = useResponsive();
+  const { isTablet, isLandscapeTablet, windowWidth } = useResponsive();
+  const { sz } = useScale();
   const headerOverlap = useHeaderOverlap();
   const userId = useAuthStore((s) => s.user.id);
   const refreshEntitlements = useAuthStore((s) => s.refreshEntitlements);
@@ -1017,6 +1035,141 @@ const StoreScreen = () => {
 
   const handleRestore = () => restore();
 
+  const storeLeft = (
+    <>
+            {/* ── Store Header — logo + character ───────────────────── */}
+            <StoreHeader />
+
+            {/* ── Membership ────────────────────────────────────────────── */}
+            {!isPremium && (
+              <>
+                <PremiumComponent
+                  onSelect={() => void handlePremiumBuy()}
+                  loading={isLoading}
+                  style={{ marginTop: -headerOverlap * 0.35 }}
+                />
+              </>
+            )}
+
+            {isPremium && (
+              <MembershipOwnedCard
+                tier={isExpert ? "EXPERT" : "PREMIUM"}
+                lifetime={ent.lifetime}
+                style={{ marginTop: -headerOverlap * 0.6 }}
+              />
+            )}
+
+            {/* Expert: offered to everyone below it (Premium members too). */}
+            {!isExpert && (
+              <>
+                <ExpertComponent
+                  onSelect={handleTierBuy}
+                  loading={isLoading}
+                />
+              </>
+            )}
+
+            <ManageSubscriptionCard style={styles.manageCard} />
+
+    </>
+  );
+  const storeHeroes = (
+    <>
+            {/* ── Heroes ────────────────────────────────────────────────── */}
+            {paidHeroes.length > 0 && (
+              <>
+                <SectionHeader
+                  index={1}
+                  title={t("store_heroes_section")}
+                  subtitle={t("store_heroes_subtitle", {
+                    count: paidHeroes.length,
+                    price: heroPrice,
+                  })}
+                  delay={180}
+                />
+                <HeroSliderComponent
+                  data={paidHeroes}
+                  itemSize={sz(128)}
+                  gap={sz(12)}
+                  sidePadding={sz(20)}
+                  wrap={isTablet}
+                  onSelect={handleHeroBuy}
+                />
+              </>
+            )}
+
+    </>
+  );
+  const storeBundlesNode = (
+    <>
+            {/* ── Bundles ───────────────────────────────────────────────── */}
+            {storeBundles.length > 0 && (
+              <SectionHeader
+                index={paidHeroes.length > 0 ? 2 : 1}
+                title={t("store_bundles_section")}
+                subtitle={t("store_bundles_subtitle")}
+                delay={260}
+              />
+            )}
+            {storeBundles.map(({ bundle }, i) => (
+              <BundleComponent
+                key={bundle.id}
+                item={bundle}
+                onSelect={handleBundleBuy}
+                delay={300 + i * 100}
+                scrollY={scrollY}
+              />
+            ))}
+
+    </>
+  );
+  const storeSkins = (
+    <>
+            {/* ── Outfits ───────────────────────────────────────────────── */}
+            {skinsForSale.length > 0 && (
+              <>
+                <SectionHeader
+                  index={1 + (paidHeroes.length > 0 ? 1 : 0) + (storeBundles.length > 0 ? 1 : 0)}
+                  title={t("store_skins_section")}
+                  subtitle={t("store_skins_subtitle")}
+                  delay={340}
+                />
+                <ScrollView
+                  horizontal={!isTablet}
+                  showsHorizontalScrollIndicator={false}
+                  scrollEnabled={!isTablet}
+                  contentContainerStyle={{
+                    gap: sz(12),
+                    paddingVertical: sz(4),
+                    paddingHorizontal: sz(20),
+                    ...(isTablet ? { flexDirection: "row", flexWrap: "wrap" } : null),
+                  }}
+                >
+                  {skinsForSale.map(({ skin, hero }) => (
+                    <SkinCard
+                      key={skin.id}
+                      skin={skin}
+                      hero={hero}
+                      onBuy={(s, h) => void handleSkinBuy(s, h)}
+                    />
+                  ))}
+                </ScrollView>
+              </>
+            )}
+
+    </>
+  );
+  const storeFooter = (
+    <>
+            {/* ── Footer ────────────────────────────────────────────────── */}
+            <SupportCard onDonate={() => void handleDonate()} />
+            <RestoreRow
+              onRestore={handleRestore}
+              isLoading={isLoading && state === "loading"}
+            />
+    </>
+  );
+
   return (
     <FullBleedStack
       rootStyle={styles.root}
@@ -1052,114 +1205,38 @@ const StoreScreen = () => {
             { useNativeDriver: false },
           )}
         >
-          <View style={[{ width: "100%" }, isTablet && { maxWidth: 560 }]}>
-            {/* ── Store Header — logo + character ───────────────────── */}
-            <StoreHeader />
-
-            {/* ── Membership ────────────────────────────────────────────── */}
-            {!isPremium && (
+          <View
+            style={[
+              { width: "100%" },
+              isTablet && { maxWidth: "88%" },
+              isLandscapeTablet && {
+                maxWidth: Math.min(windowWidth * 0.94, sz(1180)),
+              },
+            ]}
+          >
+            {isLandscapeTablet ? (
+              // Landscape iPad: membership, bundles and support on the left;
+              // heroes and outfits on the right.
+              <View style={{ flexDirection: "row", alignItems: "flex-start", gap: sz(16) }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  {storeLeft}
+                  {storeBundlesNode}
+                  {storeFooter}
+                </View>
+                <View style={{ flex: 1.15, minWidth: 0 }}>
+                  {storeHeroes}
+                  {storeSkins}
+                </View>
+              </View>
+            ) : (
               <>
-                <PremiumComponent
-                  onSelect={() => void handlePremiumBuy()}
-                  loading={isLoading}
-                  style={{ marginTop: -headerOverlap * 0.35 }}
-                />
+                {storeLeft}
+                {storeHeroes}
+                {storeBundlesNode}
+                {storeSkins}
+                {storeFooter}
               </>
             )}
-
-            {isPremium && (
-              <MembershipOwnedCard
-                tier={isExpert ? "EXPERT" : "PREMIUM"}
-                lifetime={ent.lifetime}
-                style={{ marginTop: -headerOverlap * 0.6 }}
-              />
-            )}
-
-            {/* Expert: offered to everyone below it (Premium members too). */}
-            {!isExpert && (
-              <>
-                <ExpertComponent
-                  onSelect={handleTierBuy}
-                  loading={isLoading}
-                />
-              </>
-            )}
-
-            <ManageSubscriptionCard style={styles.manageCard} />
-
-            {/* ── Heroes ────────────────────────────────────────────────── */}
-            {paidHeroes.length > 0 && (
-              <>
-                <SectionHeader
-                  index={1}
-                  title={t("store_heroes_section")}
-                  subtitle={t("store_heroes_subtitle", {
-                    count: paidHeroes.length,
-                    price: heroPrice,
-                  })}
-                  delay={180}
-                />
-                <HeroSliderComponent
-                  data={paidHeroes}
-                  itemSize={128}
-                  gap={12}
-                  sidePadding={20}
-                  onSelect={handleHeroBuy}
-                />
-              </>
-            )}
-
-            {/* ── Bundles ───────────────────────────────────────────────── */}
-            {storeBundles.length > 0 && (
-              <SectionHeader
-                index={paidHeroes.length > 0 ? 2 : 1}
-                title={t("store_bundles_section")}
-                subtitle={t("store_bundles_subtitle")}
-                delay={260}
-              />
-            )}
-            {storeBundles.map(({ bundle }, i) => (
-              <BundleComponent
-                key={bundle.id}
-                item={bundle}
-                onSelect={handleBundleBuy}
-                delay={300 + i * 100}
-                scrollY={scrollY}
-              />
-            ))}
-
-            {/* ── Outfits ───────────────────────────────────────────────── */}
-            {skinsForSale.length > 0 && (
-              <>
-                <SectionHeader
-                  index={1 + (paidHeroes.length > 0 ? 1 : 0) + (storeBundles.length > 0 ? 1 : 0)}
-                  title={t("store_skins_section")}
-                  subtitle={t("store_skins_subtitle")}
-                  delay={340}
-                />
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ gap: 12, paddingVertical: 4, paddingHorizontal: 20 }}
-                >
-                  {skinsForSale.map(({ skin, hero }) => (
-                    <SkinCard
-                      key={skin.id}
-                      skin={skin}
-                      hero={hero}
-                      onBuy={(s, h) => void handleSkinBuy(s, h)}
-                    />
-                  ))}
-                </ScrollView>
-              </>
-            )}
-
-            {/* ── Footer ────────────────────────────────────────────────── */}
-            <SupportCard onDonate={() => void handleDonate()} />
-            <RestoreRow
-              onRestore={handleRestore}
-              isLoading={isLoading && state === "loading"}
-            />
           </View>
         </ScrollView>
 
@@ -1212,7 +1289,7 @@ const StoreScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   root: { flex: 1, backgroundColor: "#0a0314" },
   safe: { flex: 1, backgroundColor: "transparent" },
   scroll: {
@@ -1229,14 +1306,14 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   restoreText: {
-    color: "rgba(255,255,255,0.35)",
+    color: "rgba(255,255,255,0.6)",
     fontSize: 14,
     textDecorationLine: "underline",
   },
 
 });
 
-const supportStyles = StyleSheet.create({
+const supportStyles = createScaledStyles({
   wrap: {
     marginHorizontal: 20,
     marginTop: 28,

@@ -1,4 +1,5 @@
 // src/components/store/ExpertComponent.tsx
+import { createScaledStyles } from "../../utils/scale";
 import React, { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import type { StyleProp, ViewStyle } from "react-native";
@@ -11,6 +12,7 @@ import { PLAYER_LIMITS } from "../../game/playerLimits";
 import { TIER_PLANS, tierPlanCents, type TierPlan } from "../../services/iapConstants";
 import { useLocalizedPrice } from "../../hooks/useLocalizedPrice";
 import { TIKTOK_ACCENT, TIKTOK_ACCENT_PRESSED } from "../../constants/tiktokTheme";
+import SubscriptionDisclosure from "./SubscriptionDisclosure";
 
 type Props = {
   onSelect: (plan: Extract<TierPlan, "expert_monthly" | "expert_lifetime">) => void;
@@ -88,6 +90,7 @@ export default function ExpertComponent({ onSelect, loading }: Props) {
   ];
 
   return (
+    <>
     <Animated.View
       style={[
         styles.outer,
@@ -194,10 +197,19 @@ export default function ExpertComponent({ onSelect, loading }: Props) {
         </Holo>
       </Pressable>
     </Animated.View>
+    <SubscriptionDisclosure
+      plans={[
+        { name: t("store_expert_title"), price: monthly },
+        { name: t("store_expert_title"), price: forever, lifetime: true },
+      ]}
+      style={styles.disclosure}
+    />
+    </>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
+  disclosure: { marginHorizontal: 22, marginBottom: 8 },
   outer: {
     marginHorizontal: 22,
     marginTop: 64,

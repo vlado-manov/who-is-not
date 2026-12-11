@@ -1,4 +1,5 @@
 // src/components/store/SkinCard.tsx
+import { createScaledStyles } from "../../utils/scale";
 import React, { useRef } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
@@ -83,7 +84,7 @@ export default function SkinCard({ skin, hero, onBuy }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   card: {
     width: SKIN_CARD_WIDTH,
     height: CARD_HEIGHT,

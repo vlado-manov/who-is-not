@@ -1,4 +1,5 @@
 // src/components/modals/GameSettingsModal.tsx
+import { createScaledStyles } from "../../utils/scale";
 import {
   View,
   TouchableOpacity,
@@ -437,7 +438,7 @@ const GameSettingsModal = ({ setGameSettingsVisible }: Props) => {
 
 export default GameSettingsModal;
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   backdrop: {
     position: "absolute",
     inset: 0,

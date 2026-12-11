@@ -33,6 +33,7 @@ import {
   getLogoBox,
 } from "../utils/responsive";
 import { ImageSourcePropType } from "react-native";
+import { useScale, useScaledStyles } from "../utils/scale";
 
 type LoadingScreenProps = {
   /** Пропусни scale-от-40 анимацията – за краткотрайни loading states (напр. HeroPicker) */
@@ -65,6 +66,8 @@ const LoadingScreen = ({
 }: LoadingScreenProps) => {
   const { t, i18n } = useTranslation();
   const insets = useSafeAreaInsets();
+  const { s, sz } = useScale();
+  const styles = useScaledStyles(baseStyles);
   const { settings, updateSettings } = useAuthStore();
   usePreventBack(!overlay);
   const logoScale = useRef(
@@ -180,8 +183,8 @@ const LoadingScreen = ({
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const isTablet = windowWidth >= 768 && windowWidth > windowHeight;
   const effectiveBackground = backgroundSource ?? (isTablet ? backgrounds.bg023t : backgrounds.bg023);
-  const pad = getHorizontalPadding(windowWidth);
-  const logo = getLogoBox(windowWidth, pad);
+  const pad = getHorizontalPadding(windowWidth, s);
+  const logo = getLogoBox(windowWidth, pad, s);
   const htp = getHtpOverlay(logo.width);
 
   const scrollContent = (
@@ -193,8 +196,8 @@ const LoadingScreen = ({
           paddingHorizontal: pad,
         },
         fullScreenWithStatusBar && {
-          paddingTop: Math.max(insets.top, 8) + 8,
-          paddingBottom: Math.max(insets.bottom, 16),
+          paddingTop: Math.max(insets.top, 8) + sz(8),
+          paddingBottom: Math.max(insets.bottom, sz(16)),
         },
       ]}
       showsVerticalScrollIndicator={false}
@@ -208,7 +211,7 @@ const LoadingScreen = ({
               {
                 translateX: screenShake.interpolate({
                   inputRange: [-1, 1],
-                  outputRange: [-8, 8],
+                  outputRange: [-sz(8), sz(8)],
                 }),
               },
             ],
@@ -349,7 +352,7 @@ const LoadingScreen = ({
 
 export default LoadingScreen;
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#0f0f0f",

@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
 import CamText from "./CamText";
+import { useScale, useScaledStyles } from "../../utils/scale";
 import { TTL } from "../../constants/tiktokTheme";
 import { CAM_TEXT } from "../../screens/Cam/cam.constants";
 
@@ -27,17 +28,19 @@ export default function CamNavBar({
   right,
   tone = "light",
 }: Props) {
+  const { sz } = useScale();
+  const styles = useScaledStyles(baseStyles);
   const color = tone === "dark" ? TTL.text : CAM_TEXT;
   return (
     <View style={styles.bar}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={backLabel}
-        hitSlop={8}
+        hitSlop={sz(8)}
         style={styles.side}
         onPress={onBack}
       >
-        <Ionicons name="chevron-back" size={26} color={color} />
+        <Ionicons name="chevron-back" size={sz(26)} color={color} />
       </Pressable>
       <CamText
         variant="body"
@@ -53,7 +56,7 @@ export default function CamNavBar({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   bar: {
     height: CAM_NAV_BAR_HEIGHT,
     flexDirection: "row",

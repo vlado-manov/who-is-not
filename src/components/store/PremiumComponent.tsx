@@ -1,3 +1,4 @@
+import { createScaledStyles } from "../../utils/scale";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Animated,
@@ -17,6 +18,7 @@ import { PLAYER_LIMITS } from "../../game/playerLimits";
 import { TIER_PLANS, tierPlanCents } from "../../services/iapConstants";
 import { useLocalizedPrice } from "../../hooks/useLocalizedPrice";
 import { TIKTOK_ACCENT } from "../../constants/tiktokTheme";
+import SubscriptionDisclosure from "./SubscriptionDisclosure";
 
 const PAPER = "#FFF1CC";
 const PAPER_EDGE = "#C99A45";
@@ -129,6 +131,7 @@ const PremiumComponent = ({ onSelect, loading, style }: Props) => {
   const ready = size && tearY > 0 && stubY > 0;
 
   return (
+    <>
     <Animated.View
       style={[
         styles.outer,
@@ -249,15 +252,21 @@ const PremiumComponent = ({ onSelect, loading, style }: Props) => {
         )}
       </Pressable>
     </Animated.View>
+    <SubscriptionDisclosure
+      plans={[{ name: t("store_premium_name"), price: premiumPrice }]}
+      style={styles.disclosure}
+    />
+    </>
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   outer: {
     marginHorizontal: 18,
     marginTop: 30,
     marginBottom: 8 + SHADOW_DROP,
   },
+  disclosure: { marginHorizontal: 22, marginBottom: 8 },
   head: {
     paddingTop: 20,
     paddingBottom: 18,

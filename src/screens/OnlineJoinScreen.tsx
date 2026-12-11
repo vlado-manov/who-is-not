@@ -53,6 +53,7 @@ import { usePlateModalCardWidth } from "../components/modals/usePlateModalCardWi
 import { MaterialCommunityIcons, Feather } from "@expo/vector-icons";
 import { game_images } from "../../assets/images";
 import { useAuthStore } from "../store/useUserStore";
+import { createScaledStyles, useScale, scaleOnce } from "../utils/scale";
 
 type Nav = StackNavigationProp<CreateGameStackParamList, "OnlineJoin">;
 
@@ -63,6 +64,7 @@ const SLOT_MAX = PLAYER_LIMITS.online.maniac;
 
 export default function OnlineJoinScreen() {
   const { t, i18n: i18nApi } = useTranslation();
+  const { sz } = useScale();
   const {
     horizontalPadding,
     topIconSize,
@@ -351,7 +353,7 @@ export default function OnlineJoinScreen() {
             }}
             keyboardShouldPersistTaps="handled"
           >
-            <View style={[styles.column, isTablet && { maxWidth: 560 }]}>
+            <View style={[styles.column, isTablet && { maxWidth: sz(560) }]}>
               <View
                 style={{
                   paddingHorizontal: horizontalPadding,
@@ -364,7 +366,7 @@ export default function OnlineJoinScreen() {
                   logoWidth={logo.width}
                   logoHeight={logo.height}
                   overlayLayout={storeIconOverlay}
-                  marginTop={Math.max(0, logoBlockMarginTop - LOGO_LIFT)}
+                  marginTop={Math.max(0, logoBlockMarginTop - sz(LOGO_LIFT))}
                   onPress={toggleSound}
                 />
               </View>
@@ -383,7 +385,7 @@ export default function OnlineJoinScreen() {
                       <LightPlate
                         source={backgrounds.bg005}
                         resizeMode="stretch"
-                        imageStyle={{ borderRadius: 18 }}
+                        imageStyle={{ borderRadius: scaleOnce(18) }}
                         style={styles.namePlate}
                       >
                         <View style={styles.namePlateContent}>
@@ -511,7 +513,7 @@ export default function OnlineJoinScreen() {
                                     style={[
                                       StyleSheet.absoluteFill,
                                       {
-                                        borderRadius: 10,
+                                        borderRadius: scaleOnce(10),
                                         backgroundColor: "#FFFFFF",
                                         opacity: slotGlow[i],
                                       },
@@ -561,7 +563,7 @@ export default function OnlineJoinScreen() {
               <LightPlate
                 source={backgrounds.bg005}
                 resizeMode="stretch"
-                imageStyle={{ borderRadius: 14 }}
+                imageStyle={{ borderRadius: scaleOnce(14) }}
                 style={styles.copyToastPlate}
               >
                 <CustomText
@@ -587,7 +589,7 @@ export default function OnlineJoinScreen() {
                 <LightPlate
                   source={backgrounds.bg005}
                   resizeMode="stretch"
-                  imageStyle={{ borderRadius: 18 }}
+                  imageStyle={{ borderRadius: scaleOnce(18) }}
                   style={[styles.plateModalCard, { width: plateModalWidth }]}
                 >
                   <CustomText
@@ -640,7 +642,7 @@ export default function OnlineJoinScreen() {
                 <LightPlate
                   source={backgrounds.bg005}
                   resizeMode="stretch"
-                  imageStyle={{ borderRadius: 18 }}
+                  imageStyle={{ borderRadius: scaleOnce(18) }}
                   style={[styles.plateModalCard, { width: plateModalWidth }]}
                 >
                   <CustomText
@@ -661,7 +663,7 @@ export default function OnlineJoinScreen() {
                   <Pressable
                     style={[
                       styles.modalPrimaryBtn,
-                      { marginTop: 12, alignSelf: "stretch" },
+                      { marginTop: scaleOnce(12), alignSelf: "stretch" },
                     ]}
                     onPress={dismissRoomEndedAndExit}
                   >
@@ -679,7 +681,7 @@ export default function OnlineJoinScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   column: {
     width: "100%",
     flexGrow: 1,

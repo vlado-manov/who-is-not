@@ -7,6 +7,7 @@ import { useAuthStore } from "../../store/useUserStore";
 import CustomText from "../common/CustomText";
 import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
+import { useScale } from "../../utils/scale";
 import AudioManager from "../../utils/audioManager";
 
 type Props = {
@@ -15,9 +16,11 @@ type Props = {
 
 const ProfileInfoComponent = ({ setImagePickerVisible }: Props) => {
   const { t } = useTranslation();
+  const { sz } = useScale();
   const authStatus = useAuthStore((s) => s.authStatus);
   const userName = useAuthStore((s) => s.user.name);
   const userId = useAuthStore((s) => s.user.id);
+  const accountEmail = useAuthStore((s) => s.user.email);
 
   const [copied, setCopied] = useState(false);
   const [nameModalVisible, setNameModalVisible] = useState(false);
@@ -63,7 +66,7 @@ const ProfileInfoComponent = ({ setImagePickerVisible }: Props) => {
             accessibilityRole="button"
             accessibilityLabel={t("profile_change_name_title")}
           >
-            <Ionicons name="create-outline" size={24} color="rgba(255,255,255,0.9)" />
+            <Ionicons name="create-outline" size={sz(24)} color="rgba(255,255,255,0.9)" />
           </Pressable>
         )}
       </View>
@@ -76,11 +79,14 @@ const ProfileInfoComponent = ({ setImagePickerVisible }: Props) => {
       {authStatus === "guest" ? (
         <CustomText variant="p">{t("guest_playing")}</CustomText>
       ) : (
-        <View className="flex-row items-center gap-2 mt-2">
+        <View className="items-center mt-2">
+          {accountEmail ? <CustomText variant="p">{accountEmail}</CustomText> : null}
+          <View className="flex-row items-center gap-2">
           <CustomText>ID: {userId}</CustomText>
           <TouchableOpacity onPress={handleCopy}>
-            <Ionicons name="copy" size={18} color="white" />
+            <Ionicons name="copy" size={sz(18)} color="white" />
           </TouchableOpacity>
+          </View>
         </View>
       )}
 

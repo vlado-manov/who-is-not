@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from "react-native";
 import CustomText from "../../../../components/common/CustomText";
 import { DM_UI } from "../dm.constants";
 import { formatSeconds } from "../dmFormat";
+import { createScaledStyles } from "../../../../utils/scale";
 
 const TICKS = Array.from({ length: 12 }, (_, i) => i);
 /** Digit cell width as a share of the font size, so the digits do not jitter. */
@@ -149,7 +150,7 @@ export default function DmDial({ glow, caption, ...readout }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   dial: {
     alignItems: "center",
     justifyContent: "center",

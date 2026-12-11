@@ -70,6 +70,8 @@ import type { TextInputInstance, ViewInstance } from "react-native";
 import GameCoach from "../../components/game/GameCoach";
 import { BlurTargetView } from "expo-blur";
 import { useFirstGameGuide } from "../../game/useFirstGameGuide";
+import { createScaledStyles, useScale, scaleOnce } from "../../utils/scale";
+import TabletSplit from "../../components/common/TabletSplit";
 
 type Nav = StackNavigationProp<GameStackParamList, "Question">;
 type R = RouteProp<GameStackParamList, "Question">;
@@ -85,10 +87,18 @@ const RATE_GROUP_ID = "rate";
 
 /* -------------------------------------------------------------------------- */
 
+/** Landscape iPad: a right pane that vertically centres the keyboard. */
+function KbDock({ on, children }: { on: boolean; children: React.ReactNode }) {
+  if (!on) return <>{children}</>;
+  return <View style={{ flex: 1, justifyContent: "center" }}>{children}</View>;
+}
+
 const QuestionScreen = () => {
   const { t } = useTranslation();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const isTablet = windowWidth >= 768 && windowWidth > windowHeight;
+  const { sz } = useScale();
+  const isTablet = Math.min(windowWidth, windowHeight) >= 768;
+  // Landscape tablet: plate left, choices right; portrait stacks.
   const numCols = isTablet ? 3 : 2;
   const insets = useSafeAreaInsets();
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -101,8 +111,8 @@ const QuestionScreen = () => {
 
   /** Scales with screen; slot position uses % of hero so layout stays aligned on all sizes. */
   const numberFieldFontSize = useMemo(
-    () => Math.round(Math.min(40, Math.max(22, windowWidth * 0.085))),
-    [windowWidth],
+    () => Math.round(Math.min(sz(40), Math.max(sz(22), windowWidth * 0.085))),
+    [windowWidth, sz],
   );
 
   const completedRounds = useGameStore((s) => s.round);
@@ -415,6 +425,20 @@ const QuestionScreen = () => {
     return hero?.rateImage ?? vanessa?.rateImage ?? null;
   };
 
+  const isLandscapeTablet = isTablet && windowWidth > windowHeight;
+  // Landscape iPad, INPUT: plate + answer field on the left, the keyboard centred
+  // in the right pane (portrait keeps it docked at the bottom).
+  const kbSide = isLandscapeTablet && isInput;
+  // Landscape iPad, NUMBER: question with the number pad right under it on the
+  // left, the number answer + confirm on the right.
+  const numberKbLeft = isLandscapeTablet && isNumber && !isRate && !isInput;
+  const useSplit = isLandscapeTablet && !isInput && !kbSide;
+  const rightTop = (n: number) => (useSplit ? 0 : scaleOnce(n));
+  const paneW = useSplit ? ((windowWidth * 0.92 - sz(24)) * 1.1) / 2.1 : 0;
+  const tabletAvatar = useSplit
+    ? Math.min(sz(164), (paneW / numCols) * 0.9)
+    : undefined;
+
   const needsKeyboardLift = keyboardHeight > 0 && isInput;
   /** Android: KAV + window resize often fail with edge-to-edge; reserve bottom inset explicitly. */
   const androidKeyboardPad =
@@ -423,7 +447,7 @@ const QuestionScreen = () => {
       : 0;
   const iosKeyboardScrollPad =
     Platform.OS === "ios" && needsKeyboardLift
-      ? Math.min(keyboardHeight, 120)
+      ? Math.min(keyboardHeight, sz(120))
       : 0;
 
   return (
@@ -453,6 +477,7 @@ const QuestionScreen = () => {
           <View
             style={[
               styles.keyboardAvoiding,
+              kbSide && { flexDirection: "row" },
               androidKeyboardPad > 0 && {
                 paddingBottom: androidKeyboardPad,
               },
@@ -466,12 +491,19 @@ const QuestionScreen = () => {
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
               contentContainerStyle={{
-                paddingTop: 96,
+                // Landscape iPad: less top space so the question and the
+                // keyboard always fit the (short) height.
+                paddingTop: isLandscapeTablet ? sz(32) : scaleOnce(96),
+                // Tablets (pick): the confirm bar floats over a fixed reserved
+                // space, so choosing an answer never pushes the content up.
                 paddingBottom:
-                  (isNumber || isInput || isRate ? 32 : 140) +
-                  iosKeyboardScrollPad,
+                  (isTablet && isPick
+                    ? sz(150) + insets.bottom
+                    : isNumber || isInput || isRate
+                      ? 32
+                      : 140) + iosKeyboardScrollPad,
                 flexGrow: 1,
-                justifyContent: "space-between",
+                justifyContent: isTablet ? "center" : "space-between",
               }}
             >
           <Animated.View
@@ -483,10 +515,18 @@ const QuestionScreen = () => {
                   },
                 ],
               },
-              isTablet && { maxWidth: 560, alignSelf: "center", width: "100%" },
+              isTablet && {
+                maxWidth: useSplit ? windowWidth * 0.92 : sz(600),
+                alignSelf: "center",
+                width: "100%",
+              },
             ]}
           >
-            <View style={{ paddingHorizontal: 24 }}>
+            <TabletSplit
+              enabled={useSplit}
+              left={
+            <>
+            <View style={{ paddingHorizontal: sz(24) }}>
               <Animated.View
                 ref={guidePlateRef as any}
                 style={[
@@ -500,7 +540,7 @@ const QuestionScreen = () => {
                 <ImageBackground
                   source={backgrounds.bg005}
                   resizeMode="stretch"
-                  imageStyle={{ borderRadius: 18 }}
+                  imageStyle={{ borderRadius: scaleOnce(18) }}
                   style={styles.namePlate}
                 >
                   {/* <LinearGradient
@@ -588,12 +628,30 @@ const QuestionScreen = () => {
                 </ImageBackground>
               </Animated.View>
             </View>
+            {numberKbLeft && keyboardVisible && (
+              <View style={{ marginTop: sz(16) }}>
+                <GameKeyboard
+                  layout="number"
+                  value={numberAnswer}
+                  onChangeText={handleNumberChange}
+                  maxLength={4}
+                  bottomInset={0}
+                  onClose={() => setKeyboardVisible(false)}
+                  onConfirm={handleSubmitNumber}
+                  confirmDisabled={!numberAnswer}
+                />
+              </View>
+            )}
+            </>
+              }
+              right={
+            <>
             {/* CONTENT */}
             {isPick && (
               <View
                 ref={guideAnswerRef}
                 className="px-6"
-                style={{ marginTop: 64 }}
+                style={{ marginTop: rightTop(64) }}
               >
                 {playerRows.map((row, rowIndex) => (
                   <View key={`row-${rowIndex}`} style={styles.row}>
@@ -606,7 +664,7 @@ const QuestionScreen = () => {
                           key={player.id}
                           style={[
                             styles.cell,
-                            isTablet && styles.cellTablet,
+                            isTablet && { width: `${100 / numCols}%` },
                             isDimmed && { opacity: 0.85 },
                           ]}
                         >
@@ -626,13 +684,18 @@ const QuestionScreen = () => {
                                   colors={["#ff8800", "#ffc200", "#ffee58"]}
                                   start={{ x: 0, y: 0 }}
                                   end={{ x: 1, y: 1 }}
-                                  style={[StyleSheet.absoluteFill, { borderRadius: 83 }]}
+                                  style={[StyleSheet.absoluteFill, { borderRadius: scaleOnce(83) }]}
                                 />
                               )}
                               {characterData?.profileImage && (
                                 <AppImage
                                   source={characterData.profileImage}
-                                  style={styles.avatarImage}
+                                  style={[
+                                    styles.avatarImage,
+                                    tabletAvatar
+                                      ? { width: tabletAvatar, height: tabletAvatar }
+                                      : null,
+                                  ]}
                                   contentFit="contain"
                                 />
                               )}
@@ -662,7 +725,7 @@ const QuestionScreen = () => {
             )}
 
             {isRate && (
-              <View ref={guideAnswerRef} className="px-6" style={{ marginTop: 40 }}>
+              <View ref={guideAnswerRef} className="px-6" style={{ marginTop: rightTop(40) }}>
                 <RatingSlider
                   value={rateSliderValue}
                   onValueChange={setRateSliderValue}
@@ -688,7 +751,7 @@ const QuestionScreen = () => {
 {/* isInput SEND button is rendered outside the ScrollView below */}
 
             {isNumber && !isRate && !isInput && (
-              <View ref={guideAnswerRef} className="px-0" style={{ marginTop: 40 }}>
+              <View ref={guideAnswerRef} className="px-0" style={{ marginTop: rightTop(40) }}>
                 <Animated.View
                   style={{
                     opacity: numberInputOpacity,
@@ -794,6 +857,10 @@ const QuestionScreen = () => {
               </View>
             )}
 
+            </>
+              }
+            />
+
             {/* {isPick && (
             <CustomText variant="p" className="text-center px-8 mt-10">
               Pick whoever you think fits this question best
@@ -803,8 +870,9 @@ const QuestionScreen = () => {
           </Animated.View>
             </ScrollView>
 
+            <KbDock on={kbSide}>
             {/* Number pad — outside the scroll so it stays at the bottom */}
-            {isNumber && !isRate && !isInput && keyboardVisible && (
+            {isNumber && !isRate && !isInput && keyboardVisible && !numberKbLeft && (
               <GameKeyboard
                 layout="number"
                 value={numberAnswer}
@@ -822,7 +890,15 @@ const QuestionScreen = () => {
               <View
                 style={[
                   styles.openEmbedButtonBar,
-                  { paddingBottom: Math.max(insets.bottom, 16) + 8 },
+                  isTablet && {
+                    position: "absolute",
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    width: "100%",
+                    alignItems: "center",
+                  },
+                  { paddingBottom: Math.max(insets.bottom, sz(16)) + sz(8) },
                 ]}
               >
                 <CustomButton
@@ -843,10 +919,11 @@ const QuestionScreen = () => {
               <View
                 style={[
                   styles.openEmbedButtonBar,
+                  isTablet && { width: "100%", maxWidth: "88%", alignSelf: "center" },
                   androidKeyboardPad > 0 && { paddingBottom: androidKeyboardPad + 8 },
                 ]}
               >
-                {keyboardVisible && (
+                {keyboardVisible && !isTablet && (
                   <View style={styles.keyboardBleed}>
                     <GameKeyboard
                       value={openAnswer}
@@ -873,6 +950,20 @@ const QuestionScreen = () => {
                 </View>
               </View>
             )}
+            {/* Tablets: the keyboard is docked at the bottom at the full window width, outside the capped column. */}
+            {isInput && isTablet && keyboardVisible && (
+              <GameKeyboard
+                value={openAnswer}
+                onChangeText={(v) => setOpenAnswer(v.slice(0, OPEN_INPUT_MAX_LEN))}
+                maxLength={OPEN_INPUT_MAX_LEN}
+                capitalize="characters"
+                bottomInset={insets.bottom}
+                onClose={() => setKeyboardVisible(false)}
+                onConfirm={handleSubmitOpen}
+                confirmDisabled={!openAnswer.trim()}
+              />
+            )}
+            </KbDock>
           </View>
         </KeyboardAvoidingView>
       <OnlineWaitPlayersOverlay
@@ -903,7 +994,7 @@ export default QuestionScreen;
 /* STYLES */
 /* -------------------------------------------------------------------------- */
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   // Written-answer field: dark translucent box, white text, red caret, counter.
   openField: {
     flexDirection: "row",
@@ -945,9 +1036,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16, // ≈ 32px gap
     alignItems: "center",
     justifyContent: "center",
-  },
-  cellTablet: {
-    width: "33.33%",
   },
 
   nameDivider: {

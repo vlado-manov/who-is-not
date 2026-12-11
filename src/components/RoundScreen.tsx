@@ -1,6 +1,6 @@
 // src/components/RoundScreen.tsx
 import React, { useCallback, useEffect, useRef } from "react";
-import { View, ImageBackground, Dimensions, StyleSheet, useWindowDimensions } from "react-native";
+import { View, ImageBackground, StyleSheet, useWindowDimensions } from "react-native";
 import FullBleedStack from "./FullBleedStack";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
@@ -16,16 +16,18 @@ import { useGameStore } from "../store/useGameStore";
 import { makeRoundId, trackRoundStartedFromStore } from "../analytics/trackRound";
 import { usePreventBack } from "../hooks/usePreventBack";
 import { getOnlinePlayerIndex } from "../utils/onlinePlayerIndex";
+import { createScaledStyles, useScale } from "../utils/scale";
 
 type Nav = StackNavigationProp<GameStackParamList, "Round">;
 
-const { width: W } = Dimensions.get("window");
 const RoundScreen = () => {
   const { t } = useTranslation();
   const navigation = useNavigation<Nav>();
   usePreventBack();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const isTablet = windowWidth >= 768 && windowWidth > windowHeight;
+  const { sz } = useScale();
+  const isTablet = Math.min(windowWidth, windowHeight) >= 768;
+  const isLandscapeTablet = windowWidth >= 768 && windowWidth > windowHeight;
 
   const round = useGameStore((s) => s.round);
   const mode = useGameStore((s) => s.mode);
@@ -82,7 +84,7 @@ const RoundScreen = () => {
       rootStyle={{ flex: 1, backgroundColor: "#0a0a0a" }}
       backdrop={
         <ImageBackground
-          source={isTablet ? backgrounds.bg019t : backgrounds.bg019}
+          source={isLandscapeTablet ? backgrounds.bg019t : backgrounds.bg019}
           style={StyleSheet.absoluteFill}
           resizeMode="cover"
         >
@@ -105,7 +107,7 @@ const RoundScreen = () => {
         </View>
         {mode !== "ONLINE" ? (
           <View className="mb-16 absolute bottom-0 left-0 right-0">
-            <View style={isTablet ? styles.tabletBottomBar : { paddingHorizontal: 64 }}>
+            <View style={isTablet ? styles.tabletBottomBar : { paddingHorizontal: sz(64) }}>
               <CustomButton
                 title={t("start_btn")}
                 backgroundImage={backgrounds.bg026}
@@ -135,7 +137,7 @@ const RoundScreen = () => {
 
 export default RoundScreen;
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   tabletCenter: {
     alignSelf: "center",
     width: "100%",

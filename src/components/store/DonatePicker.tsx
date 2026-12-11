@@ -1,4 +1,5 @@
 // src/components/store/DonatePicker.tsx
+import { createScaledStyles } from "../../utils/scale";
 import React, { useEffect, useState } from "react";
 import { LayoutAnimation, Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -137,7 +138,7 @@ export default function DonatePicker({ visible, loading, onClose, onConfirm }: P
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   lead: { marginTop: -4, marginBottom: 18 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   row: { flexDirection: "row", gap: 10, marginTop: 10 },

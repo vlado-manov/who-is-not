@@ -12,6 +12,13 @@ import {
 import { BlurView } from "expo-blur";
 import { Ionicons } from "@expo/vector-icons";
 
+import {
+  TABLET_BUTTON_FONT_BOOST,
+  TABLET_BUTTON_HEIGHT_BOOST,
+  tabletButtonWidthStyle,
+  useScale,
+  useScaledStyles,
+} from "../../utils/scale";
 import AudioManager from "../../utils/audioManager";
 import { CAM_FONT, CAM_TEXT, CAM_UI } from "../../screens/Cam/cam.constants";
 import { TIKTOK_ON_ACCENT } from "../../constants/tiktokTheme";
@@ -72,7 +79,7 @@ export function CamGlass() {
           style={StyleSheet.absoluteFill}
         />
       )}
-      <View style={[StyleSheet.absoluteFill, styles.glassTint]} />
+      <View style={[StyleSheet.absoluteFill, baseStyles.glassTint]} />
     </>
   );
 }
@@ -94,6 +101,13 @@ export default function CamButton({
   accessibilityLabel,
 }: Props) {
   const press = useCamPressScale();
+  const { s, sz } = useScale();
+  const styles = useScaledStyles(baseStyles);
+  const tablet = s > 1;
+  const fontBoost = tablet ? TABLET_BUTTON_FONT_BOOST : 1;
+  const barHeight = tablet
+    ? sz((size === "lg" ? 50 : 42) * TABLET_BUTTON_HEIGHT_BOOST)
+    : undefined;
   const isSecondary = variant === "secondary";
   const labelColor =
     variant === "light" || variant === "fill"
@@ -106,6 +120,7 @@ export default function CamButton({
     <Animated.View
       style={[
         { transform: [{ scale: press.scale }] },
+        shape === "bar" ? tabletButtonWidthStyle(s, sz, style) : null,
         disabled && styles.disabled,
         style,
       ]}
@@ -123,10 +138,10 @@ export default function CamButton({
         style={[
           styles.base,
           shape === "tile"
-            ? [styles.tile, { width: tileSize, height: tileSize }]
+            ? [styles.tile, { width: sz(tileSize), height: sz(tileSize) }]
             : size === "lg"
-              ? styles.lg
-              : styles.md,
+              ? [styles.lg, barHeight !== undefined && { height: barHeight }]
+              : [styles.md, barHeight !== undefined && { height: barHeight }],
           variant === "primary" && styles.primary,
           variant === "light" && styles.light,
           variant === "dark" && styles.dark,
@@ -141,20 +156,20 @@ export default function CamButton({
           maxFontSizeMultiplier={1.2}
           style={[
             shape === "tile"
-              ? [styles.tileLabel, { fontSize: tileSize * 0.42 }]
-              : styles.label,
+              ? [styles.tileLabel, { fontSize: sz(tileSize) * 0.42 }]
+              : [styles.label, tablet && { fontSize: sz(16) * fontBoost }],
             { color: labelColor },
           ]}
         >
           {title}
         </Text>
-        {icon && <Ionicons name={icon} size={18} color={labelColor} />}
+        {icon && <Ionicons name={icon} size={sz(18) * fontBoost} color={labelColor} />}
       </Pressable>
     </Animated.View>
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   base: {
     flexDirection: "row",
     alignItems: "center",

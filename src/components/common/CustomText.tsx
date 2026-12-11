@@ -10,6 +10,7 @@ import {
 } from "react-native";
 
 import { useUiStyle } from "../../context/UiStyleContext";
+import { TABLET_TEXT_BOOST, useScale } from "../../utils/scale";
 
 type TextVariant =
   | "h0"
@@ -125,7 +126,7 @@ export default function CustomText({
   const lightUi = uiStyle === "tiktokLight";
   const { width } = useWindowDimensions();
   const { style: restStyle, ...textRest } = rest;
-  const isTablet = width >= 768;
+  const { s, font } = useScale();
 
   const headingSingleLineShrink =
     !allowWrap && SINGLE_LINE_SHRINK_VARIANTS.has(variant);
@@ -177,8 +178,10 @@ export default function CustomText({
     }
   }, [variant]);
 
-  const scale = responsive ? Math.min(1, width / 390) : 1;
-  const fontSize = Math.round(baseSize * scale) + (isTablet ? 2 : 0) + sizeDelta;
+  // Tablets: an extra x1.1 on top of the global scale (phones: s = 1, no change).
+  const scale =
+    (responsive ? Math.min(1, width / 390) : 1) * s * (s > 1 ? TABLET_TEXT_BOOST : 1);
+  const fontSize = Math.round(baseSize * scale) + sizeDelta;
 
   const fontClass = useMemo(() => {
     switch (variant) {
@@ -258,10 +261,12 @@ export default function CustomText({
             minimumFontScale: 0.32,
             maxFontSizeMultiplier: 1.35,
           }
-        : {})}
+        : s > 1
+          ? { maxFontSizeMultiplier: 1.2 }
+          : {})}
       {...textRest}
       style={[
-        { fontSize: tiktok ? tiktok.size + sizeDelta : fontSize },
+        { fontSize: tiktok ? font(tiktok.size) + sizeDelta : fontSize },
         inlineColor,
         headingSingleLineShrink && {
           flexShrink: 1,

@@ -7,6 +7,7 @@ import AppImage from "../AppImage";
 import React from "react";
 import { useAuthStore } from "../../store/useUserStore";
 import { FontAwesome5 } from "@expo/vector-icons";
+import { useScale } from "../../utils/scale";
 import AudioManager from "../../utils/audioManager";
 import { useHeroesStore } from "../../store/useHeroesStore";
 
@@ -16,6 +17,7 @@ type Props = {
   setImagePickerVisible: React.Dispatch<React.SetStateAction<boolean>>;
 };
 const ProfileImageComponent = ({ setImagePickerVisible }: Props) => {
+  const { s, sz } = useScale();
   const authStatus = useAuthStore((s) => s.authStatus);
   const avatarId = useAuthStore((s) => s.user.avatarId);
   const heroes = useHeroesStore((s) => s.heroes);
@@ -39,19 +41,20 @@ const ProfileImageComponent = ({ setImagePickerVisible }: Props) => {
             source={toSrc(avatarSource)}
             contentFit="contain"
             className="w-[190px] h-[195px]"
-            style={{ width: 190, height: 195 }}
+            style={{ width: sz(190), height: sz(195) }}
           />
         )}
 
         {authStatus != "guest" && (
           <TouchableOpacity
             className="rounded-full bg-white p-3 shadow-customBlack-500 absolute top-2 right-6"
+            style={s > 1 ? { padding: sz(12) } : undefined}
             onPress={() => {
               AudioManager.playButtonClick();
               setImagePickerVisible(true);
             }}
           >
-            <FontAwesome5 name="pen" size={20} color="#FA3A00" />
+            <FontAwesome5 name="pen" size={sz(20)} color="#FA3A00" />
           </TouchableOpacity>
         )}
       </View>

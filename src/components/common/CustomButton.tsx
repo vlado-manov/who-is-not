@@ -12,6 +12,12 @@ import AppImage from "../AppImage";
 import { LinearGradient } from "expo-linear-gradient";
 import AudioManager from "../../utils/audioManager";
 import { useUiStyle } from "../../context/UiStyleContext";
+import {
+  TABLET_BUTTON_FONT_BOOST,
+  TABLET_BUTTON_HEIGHT_BOOST,
+  tabletButtonWidthStyle,
+  useScale,
+} from "../../utils/scale";
 import { TIKTOK_ACCENT, TIKTOK_ON_ACCENT } from "../../constants/tiktokTheme";
 
 /* -------------------------------------------------------------------------- */
@@ -184,12 +190,14 @@ function getPresetOverlayOffsets(
   iconPosition: "inline" | "leftAbsolute",
   resolvedHeight: number,
   ih: number,
+  sz: (n: number) => number,
 ): Partial<Record<"top" | "bottom" | "left" | "right", number>> {
-  if (preset === "store") return { left: -16, bottom: -8 };
+  if (preset === "store") return { left: -sz(16), bottom: -sz(8) };
   if (preset === "rulebook")
-    return { right: -10, top: (resolvedHeight - ih) / 2 };
-  if (preset === "play" || preset === "party") return { left: -10, top: -8 };
-  if (iconPosition === "leftAbsolute") return { left: -10, top: -8 };
+    return { right: -sz(10), top: (resolvedHeight - ih) / 2 };
+  if (preset === "play" || preset === "party")
+    return { left: -sz(10), top: -sz(8) };
+  if (iconPosition === "leftAbsolute") return { left: -sz(10), top: -sz(8) };
   return {};
 }
 
@@ -276,6 +284,12 @@ export default function CustomButton({
   accessibilityLabel: accessibilityLabelProp,
 }: CustomButtonProps) {
   const uiStyle = useUiStyle();
+  const { s, sz } = useScale();
+  const tablet = s > 1;
+  const fontBoost = tablet ? TABLET_BUTTON_FONT_BOOST : 1;
+  // A bar (not a circle) never stretches across a wide tablet column.
+  const widthCap =
+    variant === "circle" ? null : tabletButtonWidthStyle(s, sz, undefined, fullWidth);
   const accessibilityLabel =
     accessibilityLabelProp ?? (title ? title : undefined);
   const pressAnim = useRef(new Animated.Value(0)).current;
@@ -304,7 +318,7 @@ export default function CustomButton({
 
   const translateY = pressAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [0, 6],
+    outputRange: [0, sz(6)],
   });
 
   const scale = pressAnim.interpolate({
@@ -320,10 +334,10 @@ export default function CustomButton({
   /* ------------------------------ Styling -------------------------------- */
 
   const resolvedHeight =
-    variant === "circle" ? diameter : (height ?? BTN_SIZE_HEIGHT[btnSize]);
+    variant === "circle" ? sz(diameter) : sz(height ?? BTN_SIZE_HEIGHT[btnSize]);
 
   const radius =
-    variant === "circle" ? diameter / 2 : variant === "pill" ? 999 : 20;
+    variant === "circle" ? sz(diameter) / 2 : variant === "pill" ? 999 : sz(20);
 
   const colors: string[] =
     (gradientColors && gradientColors.length >= 2 ? gradientColors : null) ??
@@ -331,10 +345,10 @@ export default function CustomButton({
       ? APPEARANCE_PRESETS[appearance]
       : APPEARANCE_PRESETS.primary);
 
-  const resolvedFontSize = fontSizePx ?? FONT_SIZE_MAP[fontSize];
+  const resolvedFontSize = sz(fontSizePx ?? FONT_SIZE_MAP[fontSize]) * fontBoost;
 
-  const iw = iconWidth ?? iconSize;
-  const ih = iconHeight ?? iconSize;
+  const iw = sz(iconWidth ?? iconSize);
+  const ih = sz(iconHeight ?? iconSize);
 
   const hasCustomOverlayOffsets =
     iconTop !== undefined ||
@@ -347,13 +361,14 @@ export default function CustomButton({
     iconPosition,
     resolvedHeight,
     ih,
+    sz,
   );
   const iconOverlayOffsets = mergeIconOverlayOffsets(
     presetOffsets,
-    iconTop,
-    iconBottom,
-    iconLeft,
-    iconRight,
+    iconTop === undefined ? undefined : sz(iconTop),
+    iconBottom === undefined ? undefined : sz(iconBottom),
+    iconLeft === undefined ? undefined : sz(iconLeft),
+    iconRight === undefined ? undefined : sz(iconRight),
   );
 
   const iconOutsideOverlay = Boolean(
@@ -365,9 +380,9 @@ export default function CustomButton({
 
   /** Long titles: tighter horizontal padding (8px) so text can stay larger before scaling down. */
   const compactPad = title.length > 22 || (fullWidth && title.length > 16);
-  const basePad = compactPad ? 8 : horizontalPadding;
-  const padForLeftIcon = Math.max(basePad, Math.round(iw * 0.55) + 8);
-  const padForRightIcon = Math.max(basePad, Math.round(iw * 0.4) + 8);
+  const basePad = sz(compactPad ? 8 : horizontalPadding);
+  const padForLeftIcon = Math.max(basePad, Math.round(iw * 0.55) + sz(8));
+  const padForRightIcon = Math.max(basePad, Math.round(iw * 0.4) + sz(8));
 
   let contentPaddingLeft = basePad;
   let contentPaddingRight = basePad;
@@ -394,7 +409,7 @@ export default function CustomButton({
     Platform.OS === "ios"
       ? {
           shadowColor: shadowColor,
-          shadowOffset: { width: 0, height: 5 },
+          shadowOffset: { width: 0, height: sz(5) },
           shadowOpacity: 0.8,
           shadowRadius: 0.5,
         }
@@ -406,7 +421,7 @@ export default function CustomButton({
           shadowColor: glowColor,
           shadowOffset: { width: 0, height: 0 },
           shadowOpacity: 1,
-          shadowRadius: glowIntensity,
+          shadowRadius: sz(glowIntensity),
         }
       : {};
 
@@ -414,8 +429,12 @@ export default function CustomButton({
 
   if (uiStyle !== "game") {
     const lightUi = uiStyle === "tiktokLight";
+    const tiktokDiameter = sz(diameter);
     const tiktokHeight =
-      variant === "circle" ? diameter : (height ?? TIKTOK_BTN_HEIGHT[btnSize]);
+      variant === "circle"
+        ? tiktokDiameter
+        : sz(height ?? TIKTOK_BTN_HEIGHT[btnSize]) *
+          (tablet && height === undefined ? TABLET_BUTTON_HEIGHT_BOOST : 1);
     const tiktokColors = lightUi ? TIKTOK_LIGHT_BTN_COLORS : TIKTOK_BTN_COLORS;
     const darkLabel = lightUi
       ? appearance === "secondary"
@@ -431,7 +450,7 @@ export default function CustomButton({
       <View
         // Tilts belong to the game look.
         className={buttonClassName?.replace(/-?rotate-\S+/g, "").trim()}
-        style={fullWidth && { width: "100%" }}
+        style={[fullWidth && { width: "100%" }, widthCap]}
       >
         <Pressable
           disabled={disabled}
@@ -448,8 +467,8 @@ export default function CustomButton({
             style={{
               transform: [{ scale }],
               height: tiktokHeight,
-              width: variant === "circle" ? diameter : "100%",
-              borderRadius: variant === "circle" ? diameter / 2 : 8,
+              width: variant === "circle" ? tiktokDiameter : "100%",
+              borderRadius: variant === "circle" ? tiktokDiameter / 2 : sz(8),
               backgroundColor: solidColor ?? tiktokColors[appearance],
               borderWidth: borderWidthProp ?? 0,
               borderColor: borderColor ?? "transparent",
@@ -457,8 +476,8 @@ export default function CustomButton({
               flexDirection: "row",
               alignItems: "center",
               justifyContent: "center",
-              gap: 8,
-              paddingHorizontal: variant === "circle" ? 0 : 16,
+              gap: sz(8),
+              paddingHorizontal: variant === "circle" ? 0 : sz(16),
               overflow: "hidden",
             }}
           >
@@ -481,7 +500,7 @@ export default function CustomButton({
                 style={{
                   flexShrink: 1,
                   color: tiktokLabelColor,
-                  fontSize: Math.min(resolvedFontSize, TIKTOK_BTN_MAX_FONT),
+                  fontSize: Math.min(resolvedFontSize, sz(TIKTOK_BTN_MAX_FONT) * fontBoost),
                   fontFamily: "TikTokSans-Bold",
                 }}
               >
@@ -503,20 +522,20 @@ export default function CustomButton({
           <View
             style={{
               position: "absolute",
-              top: -8,
-              ...(labelSide === "left" ? { left: 8 } : { right: 8 }),
+              top: -sz(8),
+              ...(labelSide === "left" ? { left: sz(8) } : { right: sz(8) }),
               backgroundColor: "#fff",
-              paddingHorizontal: 6,
-              paddingVertical: 2,
-              borderRadius: 4,
-              maxWidth: 148,
+              paddingHorizontal: sz(6),
+              paddingVertical: sz(2),
+              borderRadius: sz(4),
+              maxWidth: sz(148),
             }}
           >
             <Text
               numberOfLines={1}
               style={{
                 color: "#161823",
-                fontSize: 10,
+                fontSize: sz(10),
                 fontFamily: "TikTokSans-Bold",
               }}
             >
@@ -534,6 +553,7 @@ export default function CustomButton({
       style={[
         glowShadow,
         fullWidth && { width: "100%" },
+        widthCap,
         iconOutsideOverlay && { overflow: "visible" as const },
       ]}
     >
@@ -577,7 +597,7 @@ export default function CustomButton({
                 borderRadius: radius,
                 overflow: "hidden",
                 height: resolvedHeight,
-                width: variant === "circle" ? diameter : "100%",
+                width: variant === "circle" ? sz(diameter) : "100%",
                 opacity: disabled ? 0.5 : 1,
               }}
             >
@@ -624,9 +644,9 @@ export default function CustomButton({
                 <View
                   style={{
                     position: "absolute",
-                    top: 4,
-                    left: 4,
-                    right: 4,
+                    top: sz(4),
+                    left: sz(4),
+                    right: sz(4),
                     height: "45%",
                     borderRadius: radius,
                     backgroundColor: `rgba(255,255,255,${glossOpacity})`,
@@ -648,12 +668,12 @@ export default function CustomButton({
                         key={i}
                         style={{
                           position: "absolute",
-                          width: 16,
-                          height: 16,
-                          borderRadius: 8,
+                          width: sz(16),
+                          height: sz(16),
+                          borderRadius: sz(8),
                           backgroundColor: circlePatternColor,
-                          left: col * 24 - 4,
-                          top: row * 24 - 4,
+                          left: sz(col * 24 - 4),
+                          top: sz(row * 24 - 4),
                         }}
                       />
                     );
@@ -682,7 +702,7 @@ export default function CustomButton({
                   flexDirection: "row",
                   alignItems: "center",
                   justifyContent: "center",
-                  gap: iconNode ? 8 : 14,
+                  gap: sz(iconNode ? 8 : 14),
                   paddingLeft: contentPaddingLeft,
                   paddingRight: contentPaddingRight,
                   minWidth: 0,
@@ -714,8 +734,8 @@ export default function CustomButton({
                       textTransform: "uppercase",
                       fontFamily: titleFontFamily ?? "Tektur-Black",
                       textShadowColor: "rgba(0,0,0,0.35)",
-                      textShadowOffset: { width: 0, height: 3 },
-                      textShadowRadius: 4,
+                      textShadowOffset: { width: 0, height: sz(3) },
+                      textShadowRadius: sz(4),
                     }}
                   >
                     {title}
@@ -764,13 +784,13 @@ export default function CustomButton({
           <View
             style={{
               position: "absolute",
-              top: -10,
-              ...(labelSide === "left" ? { left: -10 } : { right: -10 }),
+              top: -sz(10),
+              ...(labelSide === "left" ? { left: -sz(10) } : { right: -sz(10) }),
               backgroundColor: "#FFD966",
-              paddingHorizontal: 8,
-              paddingVertical: 4,
+              paddingHorizontal: sz(8),
+              paddingVertical: sz(4),
               borderRadius: 999,
-              maxWidth: 148,
+              maxWidth: sz(148),
             }}
           >
             <Text
@@ -779,7 +799,7 @@ export default function CustomButton({
               minimumFontScale={0.55}
               style={{
                 color: "#000",
-                fontSize: 10,
+                fontSize: sz(10),
                 fontWeight: "800",
                 textTransform: "uppercase",
               }}

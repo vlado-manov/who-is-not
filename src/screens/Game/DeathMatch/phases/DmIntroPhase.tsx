@@ -22,6 +22,7 @@ import AppImage from "../../../../components/AppImage";
 import CustomButton from "../../../../components/common/CustomButton";
 import AudioManager from "../../../../utils/audioManager";
 import { DM_SUDDEN_DEATH_URI, DM_VS_URI } from "../dm.constants";
+import { createScaledStyles, useScale, scaleOnce } from "../../../../utils/scale";
 
 type Props = {
   /** Online the local player is on the left. */
@@ -51,9 +52,10 @@ export default function DmIntroPhase({
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const isTablet = windowWidth >= 768;
+  const { sz } = useScale();
+  const isTablet = Math.min(windowWidth, windowHeight) >= 768;
   const hPad =
-    (isTablet ? Math.max(8, Math.floor((windowWidth - 560) / 2)) : 8) + 8;
+    (isTablet ? Math.max(8, Math.floor((windowWidth - sz(560)) / 2)) : 8) + 8;
 
   const titleHeight = useMemo(
     () => Math.round(windowHeight * 0.28),
@@ -406,7 +408,26 @@ export default function DmIntroPhase({
     windowWidth,
   ]);
 
-  const heroSize = windowWidth * 0.5 * 2.25;
+  // Phones: as before (sized from the width). Tablets: keep the phone's
+  // proportions to the screen HEIGHT (hero ≈ 83% of it), so both heroes stay
+  // fully visible in portrait and landscape; overlap and lift scale with the hero.
+  const phoneHeroSize = windowWidth * 0.5 * 2.25;
+  // Hero box: top = titleBottom - 0.32·size, bottom = titleBottom + 1.28·size.
+  // Tablets: at least tall enough that the picture's bottom edge sits below the
+  // screen (like on phones), otherwise from the height.
+  const titleBottom = insets.top + titleTopOffset + titleHeight;
+  const heroSize = isTablet
+    ? Math.max(
+        Math.min(phoneHeroSize, (windowHeight * 0.83) / 1.6),
+        (windowHeight * 1.03 - titleBottom) / 1.28,
+      )
+    : phoneHeroSize;
+  // Tablets: a little more space between the two heroes than on phones.
+  const heroOverlap = isTablet ? heroSize * 0.12 : 110;
+  const heroLift = isTablet ? heroSize * 0.32 : 140;
+  const vsSize = isTablet
+    ? Math.min(windowWidth * 0.42, windowHeight * 0.3)
+    : windowWidth * 0.42;
 
   return (
     <View style={styles.fill}>
@@ -435,8 +456,8 @@ export default function DmIntroPhase({
           {
             width: heroSize,
             height: heroSize * 1.6,
-            top: insets.top + titleTopOffset + titleHeight - 140,
-            left: windowWidth / 2 - heroSize + 110,
+            top: insets.top + titleTopOffset + titleHeight - heroLift,
+            left: windowWidth / 2 - heroSize + heroOverlap,
             opacity: heroOpacity,
             transform: [{ translateX: heroLeftX }],
           },
@@ -458,8 +479,8 @@ export default function DmIntroPhase({
           {
             width: heroSize,
             height: heroSize * 1.6,
-            top: insets.top + titleTopOffset + titleHeight - 140,
-            left: windowWidth / 2 - 110,
+            top: insets.top + titleTopOffset + titleHeight - heroLift,
+            left: windowWidth / 2 - heroOverlap,
             opacity: heroOpacity,
             transform: [{ translateX: heroRightX }, { scaleX: -1 }],
           },
@@ -483,8 +504,8 @@ export default function DmIntroPhase({
       >
         <Animated.View
           style={{
-            width: windowWidth * 0.42,
-            height: windowWidth * 0.42,
+            width: vsSize,
+            height: vsSize,
             opacity: vsOpacity,
             transform: [{ scale: vsScale }],
           }}
@@ -582,7 +603,7 @@ export default function DmIntroPhase({
         style={[
           styles.letsGoWrap,
           {
-            bottom: insets.bottom + 40,
+            bottom: insets.bottom + scaleOnce(40),
             paddingHorizontal: hPad,
             opacity: letsGoOpacity,
             transform: [{ translateY: letsGoY }],
@@ -604,7 +625,7 @@ export default function DmIntroPhase({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   fill: { flex: 1 },
   introHeroBase: {
     position: "absolute",

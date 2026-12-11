@@ -15,6 +15,9 @@ import { openManageSubscription } from "../../services/subscriptionManagement";
 import { useEntitlements } from "../../store/useEntitlements";
 import { useLocalizedPrice } from "../../hooks/useLocalizedPrice";
 import { alertPurchaseProblem } from "../../hooks/useStorePurchase";
+import SubscriptionDisclosure, {
+  type DisclosurePlan,
+} from "../store/SubscriptionDisclosure";
 
 type Props = {
   visible: boolean;
@@ -145,6 +148,20 @@ export default function PlayerLimitSheet({
       break;
   }
 
+  // Whatever plans the buttons above offer, with their terms underneath.
+  const offersPremium = reason.kind === "PREMIUM" || reason.kind === "PREMIUM_AND_HEROES";
+  const offersExpert = reason.kind !== "ROOM_PERK";
+  const expertName = t("store_expert_title");
+  const plans: DisclosurePlan[] = [
+    ...(offersPremium ? [{ name: t("store_premium_name"), price: prices.premium_monthly }] : []),
+    ...(offersExpert
+      ? [
+          { name: expertName, price: prices.expert_monthly },
+          { name: expertName, price: prices.expert_lifetime, lifetime: true },
+        ]
+      : []),
+  ];
+
   return (
     <CamSheet
       visible={visible}
@@ -157,6 +174,7 @@ export default function PlayerLimitSheet({
           {body}
         </CamText>
         {buying ? <ActivityIndicator size="large" color="#FFFFFF" /> : ctas}
+        {plans.length > 0 ? <SubscriptionDisclosure look="cam" plans={plans} /> : null}
       </View>
     </CamSheet>
   );

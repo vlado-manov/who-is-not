@@ -2,7 +2,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   Animated,
-  Dimensions,
   Easing,
   Platform,
   Pressable,
@@ -16,6 +15,7 @@ import AppImage from "./AppImage";
 import WebtzarIntro from "./WebtzarIntro";
 import CustomText from "./common/CustomText";
 import AudioManager from "../utils/audioManager";
+import { useScale } from "../utils/scale";
 import {
   useWelcomeBackgroundVariant,
   WELCOME_BACKGROUND_URIS,
@@ -24,8 +24,6 @@ import {
   prefetchExpoImageUri,
   prefetchExpoImageUris,
 } from "../utils/prefetchExpoImage";
-
-const { height: H, width: W } = Dimensions.get("window");
 
 const PULSE_MIN_MS = 1000;
 const PULSE_CYCLE_MS = 800;
@@ -66,9 +64,9 @@ export default function CurtainOverlay({
 }: Props) {
   const isWelcomeInitial = mode === "welcomeInitial";
   const { width: windowW, height: windowH } = useWindowDimensions();
-  /** Module-level Dimensions can be 0 on Android before first layout — breaks logo/loader sizes. */
-  const safeW = windowW > 0 ? windowW : W || 360;
-  const safeH = windowH > 0 ? windowH : H || 640;
+  /** The window size can be 0 on Android before first layout — breaks logo/loader sizes. */
+  const safeW = windowW > 0 ? windowW : 360;
+  const safeH = windowH > 0 ? windowH : 640;
   const { selectedBackgroundUri } = useWelcomeBackgroundVariant();
 
   const curtainTopSource =
@@ -91,7 +89,23 @@ export default function CurtainOverlay({
   const welcomeIrisScale = useRef(new Animated.Value(1)).current;
   const welcomeIrisRadius = useRef(new Animated.Value(0)).current;
 
-  const loaderBarMaxWidth = Math.max(0, safeW - 64);
+  // Tablets: a shorter, taller bar centred low on the screen (phones unchanged).
+  const { s: uiScale } = useScale();
+  const isTabletLoader = uiScale > 1;
+  const tabletLoaderWidth = Math.round(Math.min(safeW * 0.5, 560 * uiScale * 0.7));
+  const tabletLoaderHeight = Math.round(36 * uiScale * 1.35);
+  const tabletLoaderShell = isTabletLoader
+    ? {
+        left: (safeW - tabletLoaderWidth) / 2,
+        right: (safeW - tabletLoaderWidth) / 2,
+        bottom: Math.round(80 * uiScale),
+      }
+    : null;
+  const tabletLoaderTrack = isTabletLoader ? { height: tabletLoaderHeight } : null;
+  // Fill spans the track's inner width (6 + 2 pt borders each side) on tablets.
+  const loaderBarMaxWidth = isTabletLoader
+    ? Math.max(0, tabletLoaderWidth - 16)
+    : Math.max(0, safeW - 64);
   const loaderFillWidth = welcomeProgress.interpolate({
     inputRange: [0, 1],
     outputRange: [0, loaderBarMaxWidth],
@@ -621,10 +635,10 @@ export default function CurtainOverlay({
               />
               <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
                 <Animated.View
-                  style={[styles.loaderShell, { opacity: loaderOpacity }]}
+                  style={[styles.loaderShell, tabletLoaderShell, { opacity: loaderOpacity }]}
                 >
-                  <View style={styles.loaderTrack}>
-                    <View style={styles.loaderTrackSecond}>
+                  <View style={[styles.loaderTrack, tabletLoaderTrack]}>
+                    <View style={[styles.loaderTrackSecond, isTabletLoader && { flex: 1 }]}>
                       <Animated.View
                         style={[
                           styles.loaderFillClip,
@@ -728,10 +742,10 @@ export default function CurtainOverlay({
           />
 
           <Animated.View
-            style={[styles.loaderShell, { opacity: loaderOpacity }]}
+            style={[styles.loaderShell, tabletLoaderShell, { opacity: loaderOpacity }]}
           >
-            <View style={styles.loaderTrack}>
-              <View style={styles.loaderTrackSecond}>
+            <View style={[styles.loaderTrack, tabletLoaderTrack]}>
+              <View style={[styles.loaderTrackSecond, isTabletLoader && { flex: 1 }]}>
                 <Animated.View
                   style={[styles.loaderFillClip, { width: loaderFillWidth }]}
                 >

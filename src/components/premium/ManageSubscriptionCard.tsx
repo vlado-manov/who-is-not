@@ -1,4 +1,5 @@
 // src/components/premium/ManageSubscriptionCard.tsx
+import { createScaledStyles } from "../../utils/scale";
 import React from "react";
 import { StyleProp, StyleSheet, View, ViewStyle } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -84,7 +85,7 @@ export default function ManageSubscriptionCard({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   card: {
     width: "100%",
     backgroundColor: TT.surface,

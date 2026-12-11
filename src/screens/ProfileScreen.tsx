@@ -1,3 +1,6 @@
+import { signOutAccount } from "../services/socialAuth";
+import { useCanUseDevLab } from "../hooks/useCanUseDevLab";
+import { createScaledStyles } from "../utils/scale";
 import {
   View,
   ScrollView,
@@ -32,8 +35,13 @@ import { UiStyleProvider } from "../context/UiStyleContext";
 import { TT } from "../constants/tiktokTheme";
 import { useUserSettingsSheet } from "../context/UserSettingsModalContext";
 import { useResponsive } from "../utils/responsive";
+import { useScale } from "../utils/scale";
+import TabletSplit from "../components/common/TabletSplit";
 import { Ionicons } from "@expo/vector-icons";
 import { backgrounds } from "../../assets/backgrounds";
+import { openLegalPage } from "../constants/legal";
+import { useStorePurchase } from "../hooks/useStorePurchase";
+import DeleteAccountSheet from "../components/profile/DeleteAccountSheet";
 
 type Nav = StackNavigationProp<OnboardingStackParamList, "Profile">;
 
@@ -297,55 +305,59 @@ function AnimatedProfileBackground() {
 const ProfileScreen = () => {
   const navigation = useNavigation<Nav>();
   const { openUserSettings } = useUserSettingsSheet();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { restore, isLoading: restoring } = useStorePurchase();
+  const [deleteVisible, setDeleteVisible] = useState(false);
   const authStatus = useAuthStore((s) => s.authStatus);
   const user = useAuthStore((s) => s.user);
-  const signOut = useAuthStore((s) => s.signOut);
+  const isDeveloperUser = useCanUseDevLab();
+  const [signingOut, setSigningOut] = useState(false);
+  const signOut = () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    const done = () => setSigningOut(false);
+    signOutAccount().then(done, done);
+  };
+  const canDeleteAccount = authStatus !== "guest" || !!user.storeAccountToken;
   const [imagePickerVisible, setImagePickerVisible] = useState(false);
   const [reviewVisible, setReviewVisible] = useState(false);
-  const { isTablet } = useResponsive();
+  const { isTablet, isLandscapeTablet } = useResponsive();
+  const { sz } = useScale();
 
-  return (
-    <FullBleedStack
-      rootStyle={styles.root}
-      backdrop={<AnimatedProfileBackground />}
-    >
-      <UiStyleProvider value="tiktok">
-      <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
-        <View style={{ flex: 1 }}>
-          <CamNavBar
-            title={`${t("your_profile_1")} ${t("your_profile_2")}`}
-            backLabel={t("back_btn")}
-            onBack={() => navigateBackSafe(navigation)}
-            right={
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t("game_settings")}
-                hitSlop={8}
-                onPress={() => openUserSettings()}
-              >
-                <Ionicons name="settings-outline" size={22} color="#FFFFFF" />
-              </Pressable>
-            }
-          />
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            style={{ flex: 1 }}
-            contentContainerStyle={{
-              paddingTop: 8,
-              paddingBottom: 16,
-              alignItems: isTablet ? "center" : undefined,
-            }}
-          >
-            <View style={[{ width: "100%" }, isTablet && { maxWidth: 560 }]}>
+  const infoNode = (
+    <ProfileInfoComponent setImagePickerVisible={setImagePickerVisible} />
+  );
+  // Landscape iPad: sign-in / register sits in the left pane under the profile
+  // info (layout only; the component and its logic are untouched).
+  const leftNode = (
+    <View style={{ gap: sz(TT.sectionGap), width: "100%" }}>
+      {infoNode}
+      {authStatus === "guest" ? <ProfileLoginComponent /> : null}
+    </View>
+  );
+
+  const bodyNode = (
+    <>
             {/* One gap between whichever sections are shown; the sections carry no vertical margins of their own. */}
-            <View style={{ gap: TT.sectionGap }}>
-              <ProfileInfoComponent
-                setImagePickerVisible={setImagePickerVisible}
-              />
+            <View style={{ gap: sz(TT.sectionGap) }}>
+              {!isLandscapeTablet && infoNode}
               <ManageSubscriptionCard style={{ marginHorizontal: 16, width: "auto" }} />
-              <ProfilePremiumQuestionsCard />
-              <ProfileFriendsCard />
+              {isTablet ? (
+                // Independent cards side by side on tablets.
+                <View style={{ flexDirection: "row", alignItems: "flex-start", gap: sz(TT.sectionGap) }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <ProfileFriendsCard />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <ProfilePremiumQuestionsCard />
+                  </View>
+                </View>
+              ) : (
+                <>
+                  <ProfilePremiumQuestionsCard />
+                  <ProfileFriendsCard />
+                </>
+              )}
 
               {/* <View className="mx-6 mt-6 rounded-2xl bg-black/45 p-4 border border-white/15">
               <View className="flex-row items-center justify-between mb-2">
@@ -430,8 +442,13 @@ const ProfileScreen = () => {
                 )}
               </View>
             )} */}
-              {authStatus === "guest" && <ProfileLoginComponent />}
+              {authStatus === "guest" && !isLandscapeTablet && <ProfileLoginComponent />}
             </View>
+    </>
+  );
+
+  const footerNode = (
+    <>
             <View style={footerStyles.wrap}>
               <View style={footerStyles.links}>
                 {FOOTER_LINKS.map((link) => (
@@ -441,20 +458,23 @@ const ProfileScreen = () => {
                     style={footerStyles.supportBtn}
                     onPress={() => {
                       if (link.id === "review") setReviewVisible(true);
+                      else if (link.id === "restore") void restore();
                       // "Support the game" = the store's "Support the dev", straight away.
                       else if (link.id === "donate") navigation.navigate("Store", { donate: true });
                       else navigation.navigate(link.route);
                     }}
                   >
                     <View style={footerStyles.linkIcon}>
-                      <Ionicons name={link.icon} size={18} color={TT.text} />
+                      <Ionicons name={link.icon} size={sz(18)} color={TT.text} />
                     </View>
-                    <CustomText style={footerStyles.supportText}>
-                      {t(link.labelKey)}
+                    <CustomText style={[footerStyles.supportText, isTablet && { fontSize: sz(14) * 1.15 }]}>
+                      {link.id === "restore" && restoring
+                        ? t("store_restoring")
+                        : t(link.labelKey)}
                     </CustomText>
                     <Ionicons
                       name="chevron-forward"
-                      size={16}
+                      size={sz(16)}
                       color={TT.text2}
                     />
                   </TouchableOpacity>
@@ -480,11 +500,42 @@ const ProfileScreen = () => {
                     />
                   </View>
                 )}
+                {isDeveloperUser && (
+                  <TouchableOpacity
+                    hitSlop={8}
+                    style={footerStyles.supportBtn}
+                    onPress={() => navigation.navigate("DevMultiplayerLab")}
+                    accessibilityRole="button"
+                  >
+                    <View style={footerStyles.linkIcon}>
+                      <Ionicons name="bug-outline" size={sz(18)} color={TT.text} />
+                    </View>
+                    <CustomText style={[footerStyles.supportText, isTablet && { fontSize: sz(14) * 1.15 }]}>
+                      {t("dev_lab_label")}
+                    </CustomText>
+                    <Ionicons name="chevron-forward" size={sz(16)} color={TT.text2} />
+                  </TouchableOpacity>
+                )}
+                {canDeleteAccount && (
+                  <TouchableOpacity
+                    hitSlop={8}
+                    style={footerStyles.supportBtn}
+                    onPress={() => setDeleteVisible(true)}
+                    accessibilityRole="button"
+                  >
+                    <View style={footerStyles.linkIcon}>
+                      <Ionicons name="trash-outline" size={sz(18)} color={TT.primary} />
+                    </View>
+                    <CustomText style={[footerStyles.supportText, isTablet && { fontSize: sz(14) * 1.15 }, { color: TT.primary }]}>
+                      {t("account_delete_item")}
+                    </CustomText>
+                  </TouchableOpacity>
+                )}
               <View style={footerStyles.legalRow}>
                 <TouchableOpacity
                   hitSlop={10}
                   style={footerStyles.legalBtn}
-                  onPress={() => navigation.navigate("Privacy")}
+                  onPress={() => openLegalPage("privacy", i18n.language)}
                 >
                   <CustomText style={footerStyles.legalText}>
                     {t("privacy_policy")}
@@ -494,7 +545,7 @@ const ProfileScreen = () => {
                 <TouchableOpacity
                   hitSlop={10}
                   style={footerStyles.legalBtn}
-                  onPress={() => navigation.navigate("Terms")}
+                  onPress={() => openLegalPage("terms", i18n.language)}
                 >
                   <CustomText style={footerStyles.legalText}>
                     {t("terms")}
@@ -502,8 +553,79 @@ const ProfileScreen = () => {
                 </TouchableOpacity>
               </View>
             </View>
+    </>
+  );
+
+  return (
+    <FullBleedStack
+      rootStyle={styles.root}
+      backdrop={<AnimatedProfileBackground />}
+    >
+      <UiStyleProvider value="tiktok">
+      <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
+        <View style={{ flex: 1 }}>
+          <CamNavBar
+            title={`${t("your_profile_1")} ${t("your_profile_2")}`}
+            backLabel={t("back_btn")}
+            onBack={() => navigateBackSafe(navigation)}
+            right={
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t("game_settings")}
+                hitSlop={8}
+                onPress={() => openUserSettings()}
+              >
+                <Ionicons name="settings-outline" size={sz(22)} color="#FFFFFF" />
+              </Pressable>
+            }
+          />
+          {isLandscapeTablet ? (
+            // Landscape iPad: avatar and profile info on the left, every card,
+            // row and legal link in a scrolling column on the right.
+            <TabletSplit
+              enabled
+              leftFlex={1}
+              rightFlex={1.15}
+              style={{ flex: 1, alignItems: "stretch" }}
+              left={leftNode}
+              right={
+                <ScrollView
+                  showsVerticalScrollIndicator={false}
+                  style={{ flex: 1 }}
+                  // The buttons sit at the bottom of the pane; when they
+                  // don't fit they scroll as before.
+                  contentContainerStyle={{
+                    flexGrow: 1,
+                    justifyContent: "flex-end",
+                    paddingTop: sz(8),
+                    paddingBottom: sz(16),
+                  }}
+                >
+                  {bodyNode}
+                  {footerNode}
+                </ScrollView>
+              }
+            />
+          ) : (
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            style={{ flex: 1 }}
+            contentContainerStyle={{
+              paddingTop: sz(8),
+              paddingBottom: sz(16),
+              alignItems: isTablet ? "center" : undefined,
+            }}
+          >
+            <View style={[{ width: "100%" }, isTablet && { maxWidth: "88%" }]}>
+              {bodyNode}
+              {footerNode}
             </View>
           </ScrollView>
+          )}
+          <DeleteAccountSheet
+            visible={deleteVisible}
+            onClose={() => setDeleteVisible(false)}
+          />
           {imagePickerVisible && (
             <ProfileImagePickerComponent
               setImagePickerVisible={setImagePickerVisible}
@@ -516,7 +638,7 @@ const ProfileScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   root: { flex: 1, backgroundColor: "#030d1a" },
   safe: { flex: 1, backgroundColor: "transparent" },
 });
@@ -544,9 +666,15 @@ const FOOTER_LINKS = [
     labelKey: "profile_support_game",
     route: "Store",
   },
+  {
+    id: "restore",
+    icon: "refresh-outline",
+    labelKey: "store_restore",
+    route: "Store",
+  },
 ] as const;
 
-const footerStyles = StyleSheet.create({
+const footerStyles = createScaledStyles({
   links: {
     width: "100%",
     // Same step as between the cards above.

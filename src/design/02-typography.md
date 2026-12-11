@@ -93,7 +93,7 @@ All font sizes scale linearly with screen width:
 
 ```ts
 const scale = Math.min(1, width / 390); // cap at 1× for 390px+
-const fontSize = Math.round(baseSize * scale) + (isTablet ? 2 : 0);
+const fontSize = Math.round(baseSize * scale * s);  // s from useScale()
 ```
 
-Tablet (`width >= 768`) adds +2dp on top of scaled size.
+`s` is the global tablet scale (`src/utils/scale.ts`): exactly 1 on every phone, up to 1.5 on large tablets. The old "+2dp on tablets" rule is gone. `CustomText` caps `maxFontSizeMultiplier` at 1.2 when `s > 1`. TikTok-style sizes (`TIKTOK_TEXT`) and Cam text are multiplied by `s` too.

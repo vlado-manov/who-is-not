@@ -7,6 +7,7 @@ import {
   useWindowDimensions,
   type ViewStyle,
 } from "react-native";
+import { scaleOnce } from "../../utils/scale";
 
 type GhostDef = {
   left: string;
@@ -215,7 +216,7 @@ const FloatingGhost = memo(function FloatingGhost({
           }}
         />
       </View>
-      <View style={{ flexDirection: "row", justifyContent: "center", marginTop: -2 }}>
+      <View style={{ flexDirection: "row", justifyContent: "center", marginTop: scaleOnce(-2) }}>
         {[0, 1, 2].map((i) => (
           <View
             key={i}

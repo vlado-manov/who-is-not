@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
-  Dimensions,
+  useWindowDimensions,
   Easing,
   KeyboardAvoidingView,
   Modal,
@@ -20,9 +20,17 @@ import CustomInput from "../common/CustomInput";
 import CustomButton from "../common/CustomButton";
 import { backgrounds } from "../../../assets/backgrounds";
 import type { ScrollViewInstance } from "react-native";
+import { createScaledStyles, getScaleOnce, scaleOnce, useScale } from "../../utils/scale";
 
-const { height: SCREEN_H } = Dimensions.get("window");
-const PANEL_MAX_H = Math.min(860, Math.round(SCREEN_H * 0.92));
+// Placeholder: the live, rotation-aware cap is computed in the component (usePanelMaxH).
+const PANEL_MAX_H = 860;
+
+/** Panel cap from the LIVE window height (unscaled units; the style sheet multiplies by s). */
+function usePanelMaxH(): number {
+  const { height } = useWindowDimensions();
+  const { s } = useScale();
+  return Math.min(860, Math.round((height * 0.92) / s));
+}
 
 export type ChatLine = {
   id: string;
@@ -54,6 +62,7 @@ export default function FloatingChatDock({
   translationKeyEmpty,
   dark = false,
 }: Props) {
+  const panelMaxH = usePanelMaxH();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const open = useRef(new Animated.Value(0)).current;
@@ -165,7 +174,7 @@ export default function FloatingChatDock({
 
   const panelY = open.interpolate({
     inputRange: [0, 1],
-    outputRange: [PANEL_MAX_H + 48, 0],
+    outputRange: [(panelMaxH + 48) * getScaleOnce(), 0],
   });
 
   const panelScale = open.interpolate({
@@ -200,7 +209,7 @@ export default function FloatingChatDock({
         style={[
           styles.fabWrap,
           {
-            bottom: Math.max(insets.bottom, 12) + 8,
+            bottom: Math.max(insets.bottom, scaleOnce(12)) + 8,
             right: 16,
             transform: [{ translateY: fabBob }, { scale: fabScale }],
           },
@@ -255,8 +264,9 @@ export default function FloatingChatDock({
               <Animated.View
                 style={[
                   styles.panelWrap,
+                  { height: scaleOnce(panelMaxH + 24) },
                   {
-                    paddingBottom: Math.max(insets.bottom, 12),
+                    paddingBottom: Math.max(insets.bottom, scaleOnce(12)),
                     opacity: panelOpacity,
                     transform: [{ translateY: panelY }, { scale: panelScale }],
                   },
@@ -334,7 +344,7 @@ export default function FloatingChatDock({
                             <CustomText
                               variant="p-small"
                               textColor={dark ? "#f5e8ff" : "#2a1810"}
-                              style={{ lineHeight: 20 }}
+                              style={{ lineHeight: scaleOnce(20) }}
                             >
                               {m.text}
                             </CustomText>
@@ -380,7 +390,7 @@ export default function FloatingChatDock({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   fabWrap: {
     position: "absolute",
     zIndex: 2000,

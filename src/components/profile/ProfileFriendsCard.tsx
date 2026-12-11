@@ -1,3 +1,4 @@
+import { createScaledStyles } from "../../utils/scale";
 import React, { useState, useCallback, useEffect, useRef } from "react";
 import {
   View,
@@ -624,7 +625,7 @@ const ProfileFriendsCard = () => {
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 
-const C = StyleSheet.create({
+const C = createScaledStyles({
   card: {
     backgroundColor: TT.surface,
     borderRadius: TT.cardRadius,
@@ -712,7 +713,7 @@ const C = StyleSheet.create({
   showMoreText: { color: TT.text2, fontSize: 12 },
 });
 
-const S = StyleSheet.create({
+const S = createScaledStyles({
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -751,7 +752,7 @@ const S = StyleSheet.create({
 });
 
 // ── Modal styles ──────────────────────────────────────────────────────────────
-const M = StyleSheet.create({
+const M = createScaledStyles({
   searchRow: {
     flexDirection: "row",
     alignItems: "center",

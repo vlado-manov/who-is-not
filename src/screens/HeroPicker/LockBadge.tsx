@@ -6,9 +6,10 @@ import { Ionicons } from "@expo/vector-icons";
 
 import type { IUnlockInfo } from "../../types/character";
 import { useLocalizedPrice } from "../../hooks/useLocalizedPrice";
+import { useScale, useScaledStyles } from "../../utils/scale";
 
-const SIZE = 58;
-const RING = 4;
+const BASE_SIZE = 58;
+const BASE_RING = 4;
 const GOLD = "#FFD966";
 
 type Props = {
@@ -24,6 +25,10 @@ type Props = {
  * locks the price sits under it.
  */
 export default function LockBadge({ unlock, showPrice = true }: Props) {
+  const { sz } = useScale();
+  const styles = useScaledStyles(baseStyles);
+  const SIZE = sz(BASE_SIZE);
+  const RING = sz(BASE_RING);
   const bob = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const loop = Animated.loop(
@@ -44,7 +49,7 @@ export default function LockBadge({ unlock, showPrice = true }: Props) {
     return Skia.PathBuilder.Make()
       .addArc({ x: RING / 2, y: RING / 2, width: r * 2, height: r * 2 }, -90, 360 * share)
       .build();
-  }, [share]);
+  }, [share, SIZE, RING]);
   const sold = unlock.mode === "BUY" || unlock.mode === "BUY_OR_ACTION";
   const cents = unlock.discountPrice ?? unlock.price;
   const price = useLocalizedPrice(unlock.storeProductId, cents);
@@ -56,7 +61,7 @@ export default function LockBadge({ unlock, showPrice = true }: Props) {
           styles.disc,
           {
             transform: [
-              { translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [0, -3] }) },
+              { translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [0, -sz(3)] }) },
             ],
           },
         ]}
@@ -80,7 +85,7 @@ export default function LockBadge({ unlock, showPrice = true }: Props) {
             />
           </Canvas>
         ) : null}
-        <Ionicons name="lock-closed" size={24} color={GOLD} />
+        <Ionicons name="lock-closed" size={sz(24)} color={GOLD} />
       </Animated.View>
       {action ? (
         <Text style={styles.label}>{`${action.progress}/${action.target}`}</Text>
@@ -94,15 +99,15 @@ export default function LockBadge({ unlock, showPrice = true }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   root: {
     alignItems: "center",
     gap: 4,
   },
   disc: {
-    width: SIZE,
-    height: SIZE,
-    borderRadius: SIZE / 2,
+    width: BASE_SIZE,
+    height: BASE_SIZE,
+    borderRadius: BASE_SIZE / 2,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "rgba(16,12,28,0.78)",

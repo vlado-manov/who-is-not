@@ -28,6 +28,7 @@ import { useEntitlements } from "../../store/useEntitlements";
 import { useGameStore } from "../../store/useGameStore";
 import { createOpaquePlayerId } from "../../utils/opaquePlayerId";
 import { usePlateModalCardWidth } from "./usePlateModalCardWidth";
+import { createScaledStyles, scaleOnce } from "../../utils/scale";
 
 const CODE_LEN = 6;
 
@@ -175,7 +176,7 @@ export default function OnlineJoinRoomModal({
                 <LightPlate
                   source={backgrounds.bg005}
                   resizeMode="stretch"
-                  imageStyle={{ borderRadius: 18 }}
+                  imageStyle={{ borderRadius: scaleOnce(18) }}
                   style={[styles.plateModalCard, { width: plateWidth }]}
                 >
                   <CustomText
@@ -270,7 +271,7 @@ export default function OnlineJoinRoomModal({
                   </View>
                   {joining ? (
                     <ActivityIndicator
-                      style={{ marginTop: 12 }}
+                      style={{ marginTop: scaleOnce(12) }}
                       color={TTL.text2}
                       size="large"
                     />
@@ -304,7 +305,7 @@ export default function OnlineJoinRoomModal({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   kb: { flex: 1 },
   keyboard: { position: "absolute", left: 0, right: 0, bottom: 0 },
   plateModalBackdrop: {

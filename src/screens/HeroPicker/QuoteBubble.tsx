@@ -6,6 +6,7 @@ import React, {
 } from "react";
 import { View, Animated, ScrollView, useWindowDimensions } from "react-native";
 import CustomText from "../../components/common/CustomText";
+import { useScale } from "../../utils/scale";
 import { TYPE_INTERVAL_MS } from "./constants/heroPicker.constants";
 
 export type QuoteBubbleHandle = {
@@ -24,7 +25,8 @@ type Props = {
 export const QuoteBubble = forwardRef<QuoteBubbleHandle, Props>(
   function QuoteBubble({ visible, opacity, translateY, scale, styles }, ref) {
     const { height: windowHeight } = useWindowDimensions();
-    const quoteMaxHeight = Math.min(Math.round(windowHeight * 0.28), 260);
+    const { sz } = useScale();
+    const quoteMaxHeight = Math.min(Math.round(windowHeight * 0.28), sz(260));
     const [text, setText] = useState("");
     const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 

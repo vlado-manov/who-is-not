@@ -11,6 +11,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { ScaleProvider } from "./src/utils/scale";
 import { AppState } from "react-native";
 import { useRef } from "react";
 
@@ -23,6 +24,7 @@ import CurtainOverlay from "./src/components/CurtainOverlay";
 import CrashBoundary from "./src/components/CrashBoundary";
 import { useAuthStore } from "./src/store/useUserStore";
 import { startIapListener } from "./src/services/iapListener";
+import "./src/services/sessionManager";
 import AudioManager from "./src/utils/audioManager";
 import { assertContractCompatibility } from "./src/api/contracts";
 import { queryClient } from "./src/api/queryClient";
@@ -459,6 +461,7 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
+      <ScaleProvider>
       <QueryClientProvider client={queryClient}>
         <ApiBootstrap />
         <NavigationContainer
@@ -505,6 +508,7 @@ export default function App() {
           </UserSettingsModalProvider>
         </NavigationContainer>
       </QueryClientProvider>
+      </ScaleProvider>
     </SafeAreaProvider>
   );
 }

@@ -2,6 +2,7 @@
 // Full-screen splash before the reveal: the suspense picture, a button, and a
 // slot-machine reel of the players that spins and stops on the impostor.
 
+import { useScale } from "../utils/scale";
 import React, {
   memo,
   useCallback,
@@ -193,7 +194,17 @@ export default function PreRevealLoadingLayer({
 }: Props) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const { width: windowW } = useWindowDimensions();
+  const { width: windowW, height: windowH } = useWindowDimensions();
+  // Tablets: a bigger cabinet, sized from the measured window (cabinet is about
+  // REEL_ITEM * 3 + frame + lights tall). Phones: exactly 1.
+  const { s: reelS } = useScale();
+  const reelBoost =
+    reelS > 1
+      ? Math.max(
+          1,
+          Math.min(reelS * 1.1, (windowH * 0.78) / (REEL_ITEM * 3 + REEL_FRAME * 2 + 70)),
+        )
+      : 1;
   const bgUri = usePreRevealBackgroundUri();
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
@@ -455,7 +466,7 @@ export default function PreRevealLoadingLayer({
               {
                 scale: landedPulse.interpolate({
                   inputRange: [0, 1],
-                  outputRange: [1, 1.07],
+                  outputRange: [reelBoost, reelBoost * 1.07],
                 }),
               },
             ],

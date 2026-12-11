@@ -2,6 +2,7 @@ import { NativeModules, Platform } from "react-native";
 import Constants from "expo-constants";
 import { ApiError, ApiErrorPayload, HttpMethod } from "./types";
 import { getInstallIdSync, pendingInstallId } from "../utils/installId";
+import { loadSession } from "../services/secureSession";
 
 type RequestOptions = {
   method?: HttpMethod;
@@ -26,6 +27,23 @@ export function setApiAccessTokenGetter(
   getter: (() => string | null | undefined) | null
 ) {
   accessTokenGetter = getter;
+}
+
+type RefreshHandler = (rejectedToken: string) => Promise<string | null>;
+
+let refreshHandler: RefreshHandler | null = null;
+
+/**
+ * Called once when a request that carried a Bearer token is answered 401. It
+ * returns a fresh access token (or null) so the request can be retried once.
+ */
+export function setApiRefreshHandler(handler: RefreshHandler | null) {
+  refreshHandler = handler;
+}
+
+async function currentAccessToken(): Promise<string | null> {
+  const session = await loadSession();
+  return session?.accessToken ?? accessTokenGetter?.() ?? null;
 }
 
 function extractHost(raw?: string | null) {
@@ -116,12 +134,28 @@ export async function apiRequest<T>(
   path: string,
   options: RequestOptions = {}
 ): Promise<T> {
+  const token = options.skipAuth ? null : await currentAccessToken();
+  try {
+    return await execute<T>(path, options, token);
+  } catch (e: unknown) {
+    const unauthorized = e instanceof ApiError && e.status === 401;
+    if (!unauthorized || !token || !refreshHandler) throw e;
+    const fresh = await refreshHandler(token);
+    if (!fresh) throw e;
+    return execute<T>(path, options, fresh);
+  }
+}
+
+async function execute<T>(
+  path: string,
+  options: RequestOptions,
+  token: string | null
+): Promise<T> {
   const traceId = makeTraceId();
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? 8000);
 
   try {
-    const token = options.skipAuth ? null : accessTokenGetter?.() ?? null;
     // Requests sent while the install id is still being read at start-up wait
     // for that (fast, never-failing) read so they carry the header too.
     const installId = getInstallIdSync() ?? (await pendingInstallId()) ?? null;

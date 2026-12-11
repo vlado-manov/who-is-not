@@ -10,6 +10,7 @@ import { unlockOf } from "../../game/unlocks";
 import { useLocalizedPrice } from "../../hooks/useLocalizedPrice";
 import { PARTY_ABOVE_TEN_ENABLED, PLAYER_LIMITS } from "../../game/playerLimits";
 import type { ICharacter } from "../../types/character";
+import { useScaledStyles } from "../../utils/scale";
 
 type Props = {
   visible: boolean;
@@ -37,6 +38,7 @@ export default function UnlockSheet({
   onOpenStore,
 }: Props) {
   const { t } = useTranslation();
+  const styles = useScaledStyles(baseStyles);
   const [buying, setBuying] = useState(false);
   const unlock = item ? unlockOf(item) : null;
   const price = useLocalizedPrice(
@@ -132,7 +134,7 @@ export default function UnlockSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   body: {
     gap: 16,
   },

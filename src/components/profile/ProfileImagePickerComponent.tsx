@@ -1,3 +1,4 @@
+import { createScaledStyles } from "../../utils/scale";
 import React, { useMemo } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -78,7 +79,7 @@ export default function ProfileImagePickerComponent({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   list: {
     marginHorizontal: -20,
   },

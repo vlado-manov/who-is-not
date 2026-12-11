@@ -1,4 +1,5 @@
 // src/components/modals/RateAppModal.tsx
+import { createScaledStyles, scaleOnce, useScale } from "../../utils/scale";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Animated,
@@ -84,7 +85,7 @@ function Star({
       }}
     >
       <Animated.View style={{ transform: [{ scale }] }}>
-        <Ionicons name="star" size={STAR_SIZE} color={selected ? STAR_ON : STAR_OFF} />
+        <Ionicons name="star" size={scaleOnce(STAR_SIZE)} color={selected ? STAR_ON : STAR_OFF} />
         {/* A soft highlight on lit stars, like a glossy sticker. */}
         {selected ? <View pointerEvents="none" style={styles.starShine} /> : null}
       </Animated.View>
@@ -106,7 +107,8 @@ type Props = {
 export default function RateAppModal({ visible, onClose }: Props) {
   const { t, i18n } = useTranslation();
   const user = useAuthStore((s) => s.user);
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const { s: uiScale, sz } = useScale();
   const [rating, setRating] = useState(STAR_COUNT);
   const [step, setStep] = useState<Step>("rate");
   const [feedback, setFeedback] = useState("");
@@ -115,8 +117,19 @@ export default function RateAppModal({ visible, onClose }: Props) {
   /** A different playful line each time it opens. */
   const [funLine, setFunLine] = useState(0);
 
-  const cardWidth = Math.min(380, windowWidth - SIDE * 2);
-  const artWidth = Math.min(REVIEW_ART_MAX, cardWidth * 0.82);
+  // Tablets: everything grows with the scale (phones: sz is identity). The art
+  // is also capped by the height so the whole popup fits a landscape iPad.
+  const cardWidth = Math.min(sz(380), windowWidth - sz(SIDE) * 2);
+  const isLandscape = windowWidth > windowHeight;
+  const artWidth =
+    uiScale > 1
+      ? // Tablets: big art, limited only so the popup still fits the height.
+        Math.min(
+          sz(360),
+          cardWidth * 0.95,
+          (windowHeight * (isLandscape ? 0.45 : 0.5)) / REVIEW_ART_ASPECT,
+        )
+      : Math.min(REVIEW_ART_MAX, cardWidth * 0.82);
 
   // A fresh start every time it opens; nothing fires after it closes.
   useEffect(() => {
@@ -308,7 +321,7 @@ export default function RateAppModal({ visible, onClose }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   dim: { backgroundColor: "rgba(0,0,0,0.35)" },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   art: { zIndex: 0 },

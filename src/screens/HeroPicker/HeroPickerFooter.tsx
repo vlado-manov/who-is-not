@@ -9,6 +9,11 @@ import { ICharacter } from "../../types/character";
 import { useTranslation } from "react-i18next";
 import { unlockOf } from "../../game/unlocks";
 import { useLocalizedPrice } from "../../hooks/useLocalizedPrice";
+import {
+  TABLET_BUTTON_MAX_WIDTH,
+  useScale,
+  useScaledStyles,
+} from "../../utils/scale";
 
 type Props = {
   hero: ICharacter;
@@ -28,6 +33,8 @@ type Props = {
   /** Клавиатура: вдига целия футър (плочка + CTA) над клавиатурата. */
   keyboardLiftStyle?: object;
   inputRef?: React.Ref<any>;
+  /** Landscape iPad: hug one side of the pane ("end" = flush against a stage on the right). */
+  alignSide?: "start" | "end";
 };
 
 export function HeroPickerFooter({
@@ -44,8 +51,14 @@ export function HeroPickerFooter({
   style,
   keyboardLiftStyle,
   inputRef,
+  alignSide,
 }: Props) {
+  const alignStart = !!alignSide;
+  const sideAlign = alignSide === "end" ? "flex-end" : "flex-start";
   const { t } = useTranslation();
+  const { sz } = useScale();
+  const namePlateStyles = useScaledStyles(basePlateStyles);
+  const ctaWrapStyles = useScaledStyles(baseCtaWrapStyles);
   const isNameValid =
     playerName.trim().length >= 3 && playerName.trim().length <= 8;
   const isLocked = !hero.unlocked;
@@ -72,13 +85,24 @@ export function HeroPickerFooter({
   const ctaDisabled = disabled || (isNaming && !isNameValid);
 
   return (
-    <Animated.View style={[styles.heroFooterWrap, style, keyboardLiftStyle]}>
+    <Animated.View
+      style={[
+        styles.heroFooterWrap,
+        style,
+        alignStart && { alignItems: sideAlign },
+        keyboardLiftStyle,
+      ]}
+    >
       <View style={[styles.namePlateShadow, { width: "100%" }]}>
         <LinearGradient
           colors={["#FFF7EC", "#F3E1C8"]}
           start={{ x: 0.5, y: 0 }}
           end={{ x: 0.5, y: 1 }}
-          style={[styles.namePlate, namePlateStyles.plate]}
+          style={[
+            styles.namePlate,
+            namePlateStyles.plate,
+            alignStart && { maxWidth: "100%", marginHorizontal: 0 },
+          ]}
         >
           <View
             style={[namePlateStyles.textBlock, { opacity: isNaming ? 0 : 1 }]}
@@ -131,7 +155,17 @@ export function HeroPickerFooter({
         </LinearGradient>
       </View>
 
-      <View style={[styles.heroCtaWrap, ctaWrapStyles.wrap]}>
+      <View
+        style={[
+          styles.heroCtaWrap,
+          ctaWrapStyles.wrap,
+          alignStart && {
+            paddingHorizontal: 0,
+            maxWidth: sz(TABLET_BUTTON_MAX_WIDTH),
+            alignSelf: sideAlign,
+          },
+        ]}
+      >
         <CustomButton
           title={ctaTitle}
           btnSize="md"
@@ -148,7 +182,7 @@ export function HeroPickerFooter({
   );
 }
 
-const namePlateStyles = StyleSheet.create({
+const basePlateStyles = StyleSheet.create({
   plate: {
     position: "relative",
     width: "100%",
@@ -173,7 +207,7 @@ const namePlateStyles = StyleSheet.create({
   },
 });
 
-const ctaWrapStyles = StyleSheet.create({
+const baseCtaWrapStyles = StyleSheet.create({
   wrap: {
     width: "100%",
     paddingHorizontal: 16,

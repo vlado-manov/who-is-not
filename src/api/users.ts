@@ -1,4 +1,4 @@
-import { apiGet, apiPost } from "./client";
+import { apiDelete, apiGet, apiPost } from "./client";
 import type { PremiumTier } from "../types/user";
 
 /** Membership fields every user response carries. */
@@ -61,4 +61,14 @@ export async function fetchDevLoginUsers() {
     "/users/dev-login-users",
     { skipAuth: true },
   );
+}
+
+/**
+ * Deletes (anonymizes) the signed-in account. The backend identifies the
+ * caller by their secret store account token; answers 204, also when repeated.
+ */
+export async function deleteMyAccount(storeAccountToken: string) {
+  return apiDelete<void>("/users/me", {
+    headers: { "x-store-account-token": storeAccountToken },
+  });
 }

@@ -2,6 +2,7 @@ import React from "react";
 import { Animated, Pressable, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
+import { TABLET_BUTTON_FONT_BOOST, useScale, useScaledStyles } from "../../utils/scale";
 import AudioManager from "../../utils/audioManager";
 import { CAM_TEXT, CAM_UI } from "../../screens/Cam/cam.constants";
 import { CamGlass, useCamPressScale } from "./CamButton";
@@ -18,16 +19,19 @@ export default function CamIconButton({
   icon,
   onPress,
   accessibilityLabel,
-  size = 40,
+  size: sizeProp = 40,
 }: Props) {
   const press = useCamPressScale();
+  const { s, sz } = useScale();
+  const styles = useScaledStyles(baseStyles);
+  const size = sz(sizeProp) * (s > 1 ? TABLET_BUTTON_FONT_BOOST : 1);
 
   return (
     <Animated.View style={{ transform: [{ scale: press.scale }] }}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
-        hitSlop={8}
+        hitSlop={sz(8)}
         onPressIn={press.onPressIn}
         onPressOut={press.onPressOut}
         onPress={() => {
@@ -46,7 +50,7 @@ export default function CamIconButton({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   button: {
     alignItems: "center",
     justifyContent: "center",

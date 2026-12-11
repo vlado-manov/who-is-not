@@ -12,6 +12,7 @@ import { Image } from "expo-image";
 import AppImage from "../../components/AppImage";
 import LockBadge from "./LockBadge";
 import { unlockOf } from "../../game/unlocks";
+import { useScale, useScaledStyles } from "../../utils/scale";
 
 const AnimatedImage = Animated.createAnimatedComponent(Image);
 import { game_images } from "../../../assets/images";
@@ -52,6 +53,13 @@ type Props = {
   imageRef?: React.Ref<ViewInstance>;
   /** Hide the picture while the unlock celebration shows it big (it lands back here). */
   imageHidden?: boolean;
+  /**
+   * Resizes the hero picture box (1 = full stage, >1 overflows the stage). Done with layout, not a
+   * transform, so the celebration's measurements still match. Feet stay on the floor.
+   */
+  imageSizeRatio?: number;
+  /** Lifts the hero box this many points off the floor (negative = lower). */
+  imageLift?: number;
 };
 
 export function HeroStage({
@@ -72,8 +80,23 @@ export function HeroStage({
   outfitButton,
   imageRef,
   imageHidden = false,
+  imageSizeRatio = 1,
+  imageLift = 0,
 }: Props) {
+  const sizedImageBox =
+    imageSizeRatio !== 1 || imageLift !== 0
+      ? {
+          top: undefined,
+          left: `${((1 - imageSizeRatio) / 2) * 100}%` as const,
+          right: `${((1 - imageSizeRatio) / 2) * 100}%` as const,
+          bottom: imageLift,
+          width: undefined,
+          height: `${imageSizeRatio * 100}%` as const,
+        }
+      : null;
   const isLocked = !hero.unlocked;
+  const { sz } = useScale();
+  const lockStyles = useScaledStyles(baseLockStyles);
 
   // A light that sweeps across a locked hero every few seconds.
   const shine = useRef(new Animated.Value(0)).current;
@@ -132,7 +155,7 @@ export function HeroStage({
         <Pressable
           style={[styles.arrowLeft, !canInteract && { opacity: 0.4 }]}
           disabled={!canInteract}
-          hitSlop={16}
+          hitSlop={sz(16)}
           onPressIn={leftArrowAnim.pressIn}
           onPressOut={leftArrowAnim.pressOut}
           onPress={onPrev}
@@ -160,6 +183,7 @@ export function HeroStage({
           ref={imageRef as any}
           style={[
             styles.heroImage,
+            sizedImageBox,
             { transform: [{ scale: mainImgScale }] },
             imageHidden && { opacity: 0 },
           ]}
@@ -186,6 +210,7 @@ export function HeroStage({
                 bottom: 0,
                 transform: [{ scale: secondaryImgScale }],
               },
+              sizedImageBox,
             ]}
             pointerEvents="none"
           >
@@ -201,6 +226,12 @@ export function HeroStage({
         {/* Locked: the hero shows as a dark silhouette with a light sweeping
             across it, and a padlock badge in the corner (progress ring for
             "earn it" locks, price for "buy" locks). */}
+        {/* Locked layers and the outfit button share the hero picture's box
+            (smaller when imageSizeRatio < 1) so they sit on the hero, not the stage. */}
+        <View
+          pointerEvents="box-none"
+          style={[StyleSheet.absoluteFill, sizedImageBox]}
+        >
         {isLocked && !imageHidden && (
           <>
             <AppImage
@@ -219,7 +250,7 @@ export function HeroStage({
                     {
                       translateX: shine.interpolate({
                         inputRange: [0, 1],
-                        outputRange: [-260, 260],
+                        outputRange: [-sz(260), sz(260)],
                       }),
                     },
                     { rotate: "20deg" },
@@ -242,6 +273,7 @@ export function HeroStage({
             </View>
           </View>
         ) : null}
+        </View>
 
       </Animated.View>
 
@@ -249,7 +281,7 @@ export function HeroStage({
         <Pressable
           style={[styles.arrowRight, !canInteract && { opacity: 0.4 }]}
           disabled={!canInteract}
-          hitSlop={16}
+          hitSlop={sz(16)}
           onPressIn={rightArrowAnim.pressIn}
           onPressOut={rightArrowAnim.pressOut}
           onPress={onNext}
@@ -267,7 +299,7 @@ export function HeroStage({
 
 /** Locked heroes: a deep violet silhouette, the sweeping light and the badge. */
 const LOCKED_TINT = "#1C1430";
-const lockStyles = StyleSheet.create({
+const baseLockStyles = StyleSheet.create({
   silhouette: {
     position: "absolute",
     top: 0,

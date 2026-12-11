@@ -36,6 +36,8 @@ import type { ViewInstance } from "react-native";
 import GameCoach from "../../components/game/GameCoach";
 import { BlurTargetView } from "expo-blur";
 import { useFirstGameGuide } from "../../game/useFirstGameGuide";
+import { createScaledStyles, useScale, scaleOnce } from "../../utils/scale";
+import TabletSplit from "../../components/common/TabletSplit";
 
 type R = RouteProp<GameStackParamList, "Vote">;
 type Nav = StackNavigationProp<GameStackParamList, "Vote">;
@@ -48,8 +50,17 @@ const VoteScreen = () => {
   useGameplayMusic();
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const isTablet = windowWidth >= 768 && windowWidth > windowHeight;
+  const { sz } = useScale();
+  const isTablet = Math.min(windowWidth, windowHeight) >= 768;
+  const isLandscapeTablet = isTablet && windowWidth > windowHeight;
+  // Landscape tablets: plate left, vote grid right (3 columns in the half-width
+  // pane). Portrait tablets stack like phones with a wide column.
   const numCols = isTablet ? 3 : 2;
+  const splitW = windowWidth * 0.92 - sz(24);
+  const paneW = isLandscapeTablet ? (splitW * 1.1) / 2.1 : 0;
+  const tabletAvatar = isLandscapeTablet
+    ? Math.min(sz(164), (paneW / numCols) * 0.9)
+    : undefined;
 
   const players = useGameStore((s) => s.players);
   const oddOneId = useGameStore((s) => s.oddOneId);
@@ -219,28 +230,37 @@ const VoteScreen = () => {
     <BlurTargetView ref={guideBlurRef} style={{ flex: 1 }}>
     <SafeAreaView className="flex-1" edges={["right", "left"]}>
       <ImageBackgroundWithLoadGate
-        source={isTablet ? backgrounds.bg023t : backgrounds.bg023}
+        source={isLandscapeTablet ? backgrounds.bg023t : backgrounds.bg023}
         style={{ flex: 1 }}
         resizeMode="cover"
       >
         <View style={{ flex: 1 }}>
           <ScrollView
             contentContainerStyle={{
-              paddingTop: 96,
-              paddingBottom: selectedVoteId ? 140 : 96,
+              paddingTop: scaleOnce(96),
+              // Tablets: the confirm bar floats over a fixed reserved space,
+              // so picking a vote never pushes the content up.
+              paddingBottom: isTablet
+                ? sz(150) + insets.bottom
+                : selectedVoteId
+                  ? 140
+                  : 96,
               flexGrow: 1,
-              justifyContent: "space-between",
+              justifyContent: isTablet ? "center" : "space-between",
               alignItems: "center",
             }}
           >
-            <View style={[{ width: "100%" }, isTablet && { maxWidth: 560 }]}>
+            <View style={[{ width: "100%" }, isTablet && { maxWidth: isLandscapeTablet ? windowWidth * 0.92 : sz(600) }]}>
+            <TabletSplit
+              left={
+            <>
             {/* QUESTION WINDOW */}
-            <View style={{ paddingHorizontal: 24 }}>
+            <View style={{ paddingHorizontal: scaleOnce(24) }}>
               <View style={styles.namePlateShadow}>
                 <ImageBackground
                   source={backgrounds.bg005}
                   resizeMode="stretch"
-                  imageStyle={{ borderRadius: 18 }}
+                  imageStyle={{ borderRadius: scaleOnce(18) }}
                   style={styles.namePlate}
                 >
                   <CustomText
@@ -285,9 +305,12 @@ const VoteScreen = () => {
                 </ImageBackground>
               </View>
             </View>
-
+            </>
+              }
+              right={
+            <>
             {/* PLAYERS GRID */}
-            <View ref={guideGridRef} className="px-6 mt-20">
+            <View ref={guideGridRef} className="px-6 mt-20" style={isLandscapeTablet ? { marginTop: 0 } : undefined}>
               {playerRows.map((row, rowIndex) => (
                 <View key={`row-${rowIndex}`} style={styles.row}>
                   {row.map((player) => {
@@ -300,7 +323,7 @@ const VoteScreen = () => {
                         key={player.id}
                         style={[
                           styles.cell,
-                          isTablet && styles.cellTablet,
+                          isTablet && { width: `${100 / numCols}%` },
                           isDimmed && { opacity: 0.85 },
                         ]}
                       >
@@ -320,13 +343,18 @@ const VoteScreen = () => {
                                 colors={["#ff2d2d", "#7f0000"]}
                                 start={{ x: 0, y: 0 }}
                                 end={{ x: 1, y: 1 }}
-                                style={[StyleSheet.absoluteFill, { borderRadius: 83 }]}
+                                style={[StyleSheet.absoluteFill, { borderRadius: scaleOnce(83) }]}
                               />
                             )}
                             {character?.profileImage && (
                               <AppImage
                                 source={character.profileImage}
-                                style={styles.avatarImage}
+                                style={[
+                                  styles.avatarImage,
+                                  tabletAvatar
+                                    ? { width: tabletAvatar, height: tabletAvatar }
+                                    : null,
+                                ]}
                                 contentFit="contain"
                               />
                             )}
@@ -354,6 +382,9 @@ const VoteScreen = () => {
                 </View>
               ))}
             </View>
+            </>
+              }
+            />
 
             </View>
           </ScrollView>
@@ -363,7 +394,15 @@ const VoteScreen = () => {
             <View
               style={[
                 styles.confirmBar,
-                { paddingBottom: Math.max(insets.bottom, 16) + 8 },
+                isTablet && {
+                  position: "absolute",
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  width: "100%",
+                  alignItems: "center",
+                },
+                { paddingBottom: Math.max(insets.bottom, sz(16)) + sz(8) },
               ]}
             >
               <CustomButton
@@ -408,7 +447,7 @@ export default VoteScreen;
 /* STYLES */
 /* -------------------------------------------------------------------------- */
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   row: {
     flexDirection: "row",
     marginBottom: 40,
@@ -418,9 +457,6 @@ const styles = StyleSheet.create({
     width: "50%",
     paddingHorizontal: 16,
     alignItems: "center",
-  },
-  cellTablet: {
-    width: "33.33%",
   },
   avatarPressable: {
     width: "100%",

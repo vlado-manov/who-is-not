@@ -1,8 +1,4 @@
 // heroPicker.constants.ts — референция на всяка стойност
-import { Dimensions } from "react-native";
-
-const { width: W } = Dimensions.get("window");
-
 // —— Hero picker layout ——
 /** Разстояние под заглавието до зоната на героя (ratio от височината, напр. 0.04 = 4%). */
 export const HERO_PICKER_TITLE_TO_HERO_GAP = 0.015;
@@ -26,11 +22,12 @@ export const CAROUSEL_OUT_DUR = 280;
 /** Продължителност (ms) на фазата „влизане”: slide in + fade in на новия герой. */
 export const CAROUSEL_IN_DUR = 360;
 /** Разстояние (px) на slide при превключване: колко навън отива излизащият герой (и откъде идва входящият). Повече = по-навън преди спиране. */
-export const CAROUSEL_DIST = Math.round(W * 0.9);
+/** Share of the LIVE window width (compute with useWindowDimensions so it follows rotation). */
+export const CAROUSEL_DIST_RATIO = 0.9;
 /** Дял (0–1) от CAROUSEL_OUT_DUR, през който opacity остава 1; след това започва fade до 0. 1 = само slide, без fade out. */
 export const CAROUSEL_OPACITY_FADE_START_RATIO = 1;
 /** По-голямо разстояние за slide (1.2× ширина) — за други варианти/overlay анимации, не в текущия HeroPickerScreen. */
-export const SLIDE_DISTANCE = W * 1.2;
+export const SLIDE_DISTANCE_RATIO = 1.2;
 
 // —— Quote bubble (цитат след избор на герой) ——
 /** Продължителност (ms) на появяването на балончето с цитат (translateY + opacity). */

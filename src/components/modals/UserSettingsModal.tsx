@@ -1,3 +1,4 @@
+import { createScaledStyles } from "../../utils/scale";
 import React, { useState } from "react";
 import { Alert, StyleSheet, View } from "react-native";
 import Slider from "@react-native-community/slider";
@@ -207,7 +208,7 @@ export default function UserSettingsModal({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   row: {
     flexDirection: "row",
     alignItems: "center",

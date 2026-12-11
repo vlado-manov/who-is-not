@@ -7,12 +7,13 @@ import { IUser } from "../types/user";
 import { AvatarId } from "../../assets/characters";
 import { useHeroesStore } from "./useHeroesStore";
 import {
-  createGuestUser,
   fetchMembership,
   loginWithEmailPassword,
   MembershipFields,
 } from "../api/users";
 import { HEROES } from "../data/heroes";
+import { authApi, type UserSelf } from "../services/authApi";
+import { clearSession, getSessionSync } from "../services/secureSession";
 
 export type AuthStatus = "guest" | "loggedIn";
 
@@ -39,10 +40,6 @@ const DEFAULT_AVATAR_ID = "silent_vanessa" as AvatarId;
 
 const rndFrom = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 const rndGuestName = () => `Guest${Math.floor(10000 + Math.random() * 900000)}`;
-
-const WORDS_A = ["Sunny", "Brave", "Clever", "Happy", "Mighty", "Lucky"];
-const WORDS_B = ["Panda", "Fox", "Koala", "Eagle", "Otter", "Tiger"];
-const rndUserName = () => `${rndFrom(WORDS_A)}${rndFrom(WORDS_B)}`;
 
 /** Returns the slug of a random free (non-premium) hero, or the default. */
 const rndFreeAvatarId = (): AvatarId => {
@@ -95,23 +92,24 @@ function makeGuest(): IUser {
   };
 }
 
-function makeLoggedUser(provider: "google" | "apple"): IUser {
+/** The local user shape for what the server returned (the avatar choice stays on the device). */
+export function userFromSelf(self: UserSelf, prev: IUser): IUser {
+  const identity = self.identities.find((i) => i.email) ?? self.identities[0];
   const ts = nowTs();
+  const lang = self.lang as IUser["lang"] | undefined;
   return {
-    id: `${provider}_${Math.random().toString(36).slice(2, 10)}`,
-    name: rndUserName(),
-    email: `${Math.random().toString(36).slice(2, 8)}@example.com`,
-    avatarId: rndFreeAvatarId(),
-    provider,
-    isGuest: false,
-    isPremium: false,
+    ...prev,
+    id: self.id,
+    name: self.name,
+    email: identity?.email ?? undefined,
+    provider: identity ? (identity.provider.toLowerCase() as "apple" | "google") : undefined,
+    isGuest: self.isGuest,
+    lang: lang ?? prev.lang,
+    ...membershipOf(self),
+    storeAccountToken: self.storeAccountToken,
+    isDeveloper: self.isDeveloper === true,
+    identities: self.identities,
     lastLoggedIn: ts,
-    createdAt: ts,
-    customQuestions: [],
-    purchasedProductIds: [],
-    unlockedCharacterIds: [],
-    purchases: [],
-    achievements: [],
   };
 }
 
@@ -121,10 +119,11 @@ type AuthStore = {
   settings: Settings;
 
   signInAsGuest: () => void;
-  signInGoogle: () => void;
-  signInApple: () => void;
+  /** Puts a server user (guest or account) into the store. */
+  applyUserSelf: (self: UserSelf) => void;
+  /** Local-only guest, used when the server cannot be reached while leaving an account. */
+  resetToLocalGuest: () => void;
   signInEmailPassword: (email: string, password: string) => Promise<void>;
-  signOut: () => void;
 
   updateName: (name: string) => void;
   updateAvatar: (avatarId: AvatarId) => void;
@@ -180,12 +179,14 @@ export const useAuthStore = create<AuthStore>()(
       settings: DEFAULT_SETTINGS,
 
       signInAsGuest: () => set({ user: makeGuest(), authStatus: "guest" }),
-      signInGoogle: () =>
-        set({ user: makeLoggedUser("google"), authStatus: "loggedIn" }),
-      signInApple: () =>
-        set({ user: makeLoggedUser("apple"), authStatus: "loggedIn" }),
+      applyUserSelf: (self) => {
+        const user = userFromSelf(self, get().user);
+        set({ user, authStatus: user.isGuest ? "guest" : "loggedIn" });
+      },
+      resetToLocalGuest: () => set({ user: makeGuest(), authStatus: "guest" }),
       signInEmailPassword: async (email, password) => {
         const res = await loginWithEmailPassword(email, password);
+        await clearSession();
         const createdAt = Date.parse(res.createdAt);
         const lastLoggedIn = Date.parse(res.lastLoggedIn);
         set({
@@ -212,9 +213,11 @@ export const useAuthStore = create<AuthStore>()(
           },
         });
       },
-      signOut: () => set({ user: makeGuest(), authStatus: "guest" }),
 
-      updateName: (name) => set({ user: { ...get().user, name } }),
+      updateName: (name) => {
+        set({ user: { ...get().user, name } });
+        if (getSessionSync()) void authApi.updateMe({ name }).catch(() => {});
+      },
       updateAvatar: (avatarId) => set({ user: { ...get().user, avatarId } }),
       updateSettings: (patch) =>
         set({ settings: { ...get().settings, ...patch } }),
@@ -225,32 +228,27 @@ export const useAuthStore = create<AuthStore>()(
       },
       refreshEntitlements: async () => {
         const { user } = get();
-        if (!isBackendUser(user)) return;
-        try {
-          const res = await fetchMembership(user.id);
-          // The user may have signed out meanwhile.
-          if (get().user.id !== user.id) return;
-          set({ user: { ...get().user, ...membershipOf(res) } });
-        } catch {
-          // Offline or not on the backend: keep what we have.
+        if (user.provider === "local") {
+          // Seeded dev login: no server session, membership by user id.
+          if (!isBackendUser(user)) return;
+          try {
+            const res = await fetchMembership(user.id);
+            if (get().user.id !== user.id) return;
+            set({ user: { ...get().user, ...membershipOf(res) } });
+          } catch {
+            // Offline: keep what we have.
+          }
+          return;
         }
+        const { syncSession } = await import("../services/sessionManager");
+        await syncSession();
       },
       ensureStoreAccountToken: async () => {
-        const { user } = get();
-        if (user.storeAccountToken) return user.storeAccountToken;
-        if (!user.isGuest || !user.id) return null;
-        try {
-          const created = await createGuestUser({
-            id: user.id,
-            name: user.name,
-            lang: user.lang,
-          });
-          if (get().user.id !== user.id || !created.storeAccountToken) return null;
-          set({ user: { ...get().user, storeAccountToken: created.storeAccountToken } });
-          return created.storeAccountToken;
-        } catch {
-          return null;
+        if (!get().user.storeAccountToken) {
+          const { syncSession } = await import("../services/sessionManager");
+          await syncSession();
         }
+        return get().user.storeAccountToken ?? null;
       },
     }),
     {

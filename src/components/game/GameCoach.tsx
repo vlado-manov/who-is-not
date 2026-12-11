@@ -11,6 +11,7 @@ import CamButton from "../cam/CamButton";
 import CamText from "../cam/CamText";
 import { CAM_OVERLAY_BLACK, CAM_TEXT } from "../../screens/Cam/cam.constants";
 import AudioManager from "../../utils/audioManager";
+import { createScaledStyles, scaleOnce } from "../../utils/scale";
 
 export type CoachStep = {
   /** The element to light up; without one the step is centred text only. */
@@ -199,7 +200,7 @@ export default function GameCoach({ steps, doneLabel, onDone, onSkip, blurTarget
     ? { top: H * 0.38 }
     : below
       ? { top: Math.min(hole.y + hole.h + PAD + 20, H - insets.bottom - 220) }
-      : { bottom: Math.max(H - hole.y + PAD + 20, insets.bottom + 24) };
+      : { bottom: Math.max(H - hole.y + PAD + 20, insets.bottom + scaleOnce(24)) };
 
   const current = steps[step];
   if (!current) return null;
@@ -263,7 +264,7 @@ export default function GameCoach({ steps, doneLabel, onDone, onSkip, blurTarget
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   root: { zIndex: 999, elevation: 999 },
   strip: { position: "absolute", overflow: "hidden" },
   ring: {

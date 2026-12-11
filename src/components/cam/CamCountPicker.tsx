@@ -3,6 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 
+import { useScale, useScaledStyles } from "../../utils/scale";
 import CamButton from "./CamButton";
 
 type Props = {
@@ -36,6 +37,8 @@ export default function CamCountPicker({
   onLockedPress,
 }: Props) {
   const { t } = useTranslation();
+  const { sz } = useScale();
+  const styles = useScaledStyles(baseStyles);
   const idleVariant = tone === "light" ? "fill" : "secondary";
   const selectedVariant = tone === "light" ? "dark" : "light";
   const counts = Array.from({ length: max - min + 1 }, (_, i) => min + i);
@@ -59,7 +62,7 @@ export default function CamCountPicker({
             />
             {locked && (
               <View pointerEvents="none" style={styles.badge}>
-                <Ionicons name="lock-closed" size={12} color="#161823" />
+                <Ionicons name="lock-closed" size={sz(12)} color="#161823" />
               </View>
             )}
           </View>
@@ -69,7 +72,7 @@ export default function CamCountPicker({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   grid: {
     flexDirection: "row",
     flexWrap: "wrap",

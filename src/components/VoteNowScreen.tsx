@@ -41,6 +41,7 @@ import {
 } from "../utils/responsive";
 import { reportMultiplayerDiagnostic } from "../utils/multiplayerDiagnostics";
 import AudioManager from "../utils/audioManager";
+import { createScaledStyles, scaleOnce } from "../utils/scale";
 
 const VOTE_NOW_IMAGE_URLS = [
   "https://pub-ec31b9c7bbbc404ebb58e9011a72c729.r2.dev/images/gallery/536c3912-ecb7-485e-a434-6702f142fdc9-voteNow1.webp",
@@ -87,10 +88,14 @@ const VoteNowScreen = () => {
   const { voteMark, deco } = useMemo(() => {
     const baseVoteMark = getVoteMarkBox(windowWidth);
     const baseDeco = getVoteNowDecoration(logoBox.width);
-    const maxH = Math.min(
-      baseVoteMark.height,
-      Math.max(96, windowHeight * 0.32),
-    );
+    // Landscape iPad: the left half holds only the hero + "time to vote", so it
+    // can be much bigger (fit both the half width and the height).
+    const maxH = isTablet
+      ? Math.min(
+          windowHeight * 0.42,
+          (windowWidth * 0.42 * baseVoteMark.height) / baseVoteMark.width,
+        )
+      : Math.min(baseVoteMark.height, Math.max(96, windowHeight * 0.32));
     const scale = maxH / baseVoteMark.height;
     return {
       voteMark: {
@@ -104,7 +109,7 @@ const VoteNowScreen = () => {
         left: baseDeco.left * scale,
       },
     };
-  }, [windowWidth, windowHeight, logoBox.width]);
+  }, [windowWidth, windowHeight, logoBox.width, isTablet]);
 
   /** Include space above the mark box so negative-offset decoration counts toward vertical centering. */
   const markStackOuterHeight = voteMark.height + Math.max(0, -deco.top);
@@ -113,7 +118,9 @@ const VoteNowScreen = () => {
 
   /** Prefer measured stage; until onLayout, window height avoids bad % fallbacks that pushed title near the footer. */
   const effectiveStageHeight = stageHeight > 0 ? stageHeight : windowHeight;
-  const markTopPx = (effectiveStageHeight - markStackOuterHeight) / 2 - 120;
+  // Landscape iPad: truly centred vertically in the left half.
+  const markTopPx =
+    (effectiveStageHeight - markStackOuterHeight) / 2 - (isTablet ? 0 : 120);
 
   const onStartVoting = () => {
     if (continuedRef.current) return;
@@ -200,11 +207,51 @@ const VoteNowScreen = () => {
       shakeRef.current = shakeAnim;
       shakeAnim.start();
     });
+
     return () => {
       mainAnim.stop();
       shakeRef.current?.stop();
     };
   }, []);
+
+  const plateNode =
+    mode !== "ONLINE" && currentVoter ? (
+              <View style={[styles.nameplateShadow, { marginTop: isTablet ? 0 : deco.top + 24, zIndex: 1 }]} pointerEvents="none">
+                <ImageBackground
+                  source={backgrounds.bg005}
+                  resizeMode="stretch"
+                  imageStyle={{ borderRadius: scaleOnce(18) }}
+                  style={styles.namePlate}
+                >
+                  <View style={styles.nameCardIconRow}>
+                    <MaterialCommunityIcons name="account-group" size={26} color="#c45e1a" />
+                    <CustomText
+                      variant="p-small"
+                      textColor="#7c3a10"
+                      style={{ fontFamily: "Onest-SemiBold", textTransform: "uppercase", letterSpacing: 0.5 }}
+                    >
+                      {t("hand_phone_to")}
+                    </CustomText>
+                  </View>
+                  <CustomText
+                    variant="h2"
+                    className="text-center px-2"
+                    textColor="#3b1a08"
+                    style={{ fontFamily: "SofiaSansExtraCondensed-Bold" }}
+                  >
+                    {currentVoter.name}
+                  </CustomText>
+                  <CustomText
+                    variant="p-small"
+                    className="text-center"
+                    textColor="#a05020"
+                    style={{ fontFamily: "Onest-SemiBold", marginTop: scaleOnce(2) }}
+                  >
+                    {voterIndex === 0 ? t("vote_now_first_label") : t("vote_now_turn_label")}
+                  </CustomText>
+                </ImageBackground>
+              </View>
+            ) : null;
 
   return (
     <FullBleedStack
@@ -233,7 +280,8 @@ const VoteNowScreen = () => {
               styles.markLayer,
               {
                 left: pad,
-                right: pad,
+                // Landscape iPad: the hero + "time to vote" in the left half.
+                right: isTablet ? windowWidth * 0.5 : pad,
                 top: markTopPx,
                 zIndex: 10,
                 transform: [
@@ -332,43 +380,7 @@ const VoteNowScreen = () => {
               </View>
             </Pressable>
 
-            {mode !== "ONLINE" && currentVoter ? (
-              <View style={[styles.nameplateShadow, { marginTop: deco.top + 24, zIndex: 1 }]} pointerEvents="none">
-                <ImageBackground
-                  source={backgrounds.bg005}
-                  resizeMode="stretch"
-                  imageStyle={{ borderRadius: 18 }}
-                  style={styles.namePlate}
-                >
-                  <View style={styles.nameCardIconRow}>
-                    <MaterialCommunityIcons name="account-group" size={26} color="#c45e1a" />
-                    <CustomText
-                      variant="p-small"
-                      textColor="#7c3a10"
-                      style={{ fontFamily: "Onest-SemiBold", textTransform: "uppercase", letterSpacing: 0.5 }}
-                    >
-                      {t("hand_phone_to")}
-                    </CustomText>
-                  </View>
-                  <CustomText
-                    variant="h2"
-                    className="text-center px-2"
-                    textColor="#3b1a08"
-                    style={{ fontFamily: "SofiaSansExtraCondensed-Bold" }}
-                  >
-                    {currentVoter.name}
-                  </CustomText>
-                  <CustomText
-                    variant="p-small"
-                    className="text-center"
-                    textColor="#a05020"
-                    style={{ fontFamily: "Onest-SemiBold", marginTop: 2 }}
-                  >
-                    {voterIndex === 0 ? t("vote_now_first_label") : t("vote_now_turn_label")}
-                  </CustomText>
-                </ImageBackground>
-              </View>
-            ) : null}
+            {!isTablet && plateNode}
 
           </Animated.View>
 
@@ -378,10 +390,22 @@ const VoteNowScreen = () => {
               {
                 left: pad,
                 right: pad,
-                paddingBottom: insets.bottom + 16,
+                paddingBottom: insets.bottom + scaleOnce(16),
+              },
+              // Landscape iPad: name plate, button and hint in the right half,
+              // vertically centred.
+              isTablet && {
+                left: windowWidth * 0.5,
+                top: 0,
+                // Same vertical centre as the left half (symmetric padding).
+                paddingTop: 0,
+                paddingBottom: 0,
+                justifyContent: "center",
+                gap: scaleOnce(24),
               },
             ]}
           >
+            {isTablet && plateNode}
             {mode === "ONLINE" ? (
               // Everyone has their own phone online: a plain tap is enough.
               <CustomButton
@@ -422,7 +446,7 @@ const VoteNowScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   stage: {
     flex: 1,
     position: "relative",

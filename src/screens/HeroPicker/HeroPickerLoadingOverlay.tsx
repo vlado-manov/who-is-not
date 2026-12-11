@@ -21,6 +21,7 @@ import {
 } from "react-native-reanimated";
 
 import { backgrounds } from "../../../assets/backgrounds";
+import { createScaledStyles } from "../../utils/scale";
 
 const BONE = "rgba(255,255,255,0.09)";
 const BONE_EDGE = "rgba(255,255,255,0.07)";
@@ -151,7 +152,7 @@ export default function HeroPickerLoadingOverlay() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   root: {
     flex: 1,
     backgroundColor: "#0f0f0f",

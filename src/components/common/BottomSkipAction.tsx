@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View, ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import CustomText from "./CustomText";
+import { useScale, useScaledStyles } from "../../utils/scale";
 
 type Props = {
   label: string;
@@ -18,20 +19,22 @@ export default function BottomSkipAction({
   containerStyle,
 }: Props) {
   const insets = useSafeAreaInsets();
+  const { sz } = useScale();
+  const styles = useScaledStyles(baseStyles);
 
   return (
     <View
       pointerEvents="box-none"
       style={[
         styles.wrap,
-        { bottom: insets.bottom + bottomOffset },
+        { bottom: insets.bottom + sz(bottomOffset) },
         containerStyle,
       ]}
     >
       <Pressable
         accessibilityRole="button"
         onPress={onPress}
-        hitSlop={{ top: 18, right: 28, bottom: 18, left: 28 }}
+        hitSlop={{ top: sz(18), right: sz(28), bottom: sz(18), left: sz(28) }}
         style={({ pressed }) => [
           styles.button,
           pressed ? styles.buttonPressed : null,
@@ -45,7 +48,7 @@ export default function BottomSkipAction({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   wrap: {
     position: "absolute",
     left: 0,

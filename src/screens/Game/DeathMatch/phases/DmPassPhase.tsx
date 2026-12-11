@@ -9,6 +9,7 @@ import CustomText from "../../../../components/common/CustomText";
 import HoldToConfirmButton from "../../../../components/game/HoldToConfirmButton";
 import DmFrame from "../components/DmFrame";
 import { DM_HANDTHEPHONE_URI, DM_UI } from "../dm.constants";
+import { createScaledStyles, useScale } from "../../../../utils/scale";
 
 type Props = {
   toName: string;
@@ -25,6 +26,9 @@ type Props = {
 export default function DmPassPhase({ toName, lockedName, onReady }: Props) {
   const { t } = useTranslation();
   const { width, height } = useWindowDimensions();
+  const { s } = useScale();
+  // Tablets: no hands illustration; the name and the hold button carry the screen.
+  const tablet = s > 1;
   return (
     <DmFrame
       chip={t("deathmatch_pass_title")}
@@ -35,6 +39,7 @@ export default function DmPassPhase({ toName, lockedName, onReady }: Props) {
           : t("deathmatch_pass_to", { name: toName })
       }
       art={
+        tablet ? undefined : (
         <View
           pointerEvents="none"
           style={[StyleSheet.absoluteFill, styles.art, { top: height * 0.3 }]}
@@ -45,6 +50,7 @@ export default function DmPassPhase({ toName, lockedName, onReady }: Props) {
             style={{ width, height: height * 0.72 }}
           />
         </View>
+        )
       }
       footer={
         <>
@@ -73,7 +79,7 @@ export default function DmPassPhase({ toName, lockedName, onReady }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   art: {
     alignItems: "center",
     justifyContent: "flex-start",

@@ -1,3 +1,4 @@
+import TabletSplit from "../../components/common/TabletSplit";
 import { resolvePlayerHero } from "../../game/resolvePlayerHero";
 import React, {
   useCallback,
@@ -71,6 +72,7 @@ import type { ScrollViewInstance, ViewInstance } from "react-native";
 import GameCoach from "../../components/game/GameCoach";
 import { Ionicons } from "@expo/vector-icons";
 import { useFirstGameGuide } from "../../game/useFirstGameGuide";
+import { createScaledStyles, useScale, scaleOnce } from "../../utils/scale";
 
 type Nav = StackNavigationProp<GameStackParamList, "Results">;
 
@@ -127,7 +129,7 @@ const InputAnswerItem = React.memo(function InputAnswerItem({
           <CustomText
             variant="h6"
             textColor={playerColor}
-            style={[iiStyles.name, { fontSize: 16 }]}
+            style={[iiStyles.name, { fontSize: scaleOnce(16) }]}
           >
             {player.name.toUpperCase()}
           </CustomText>
@@ -144,7 +146,7 @@ const InputAnswerItem = React.memo(function InputAnswerItem({
   );
 });
 
-const iiStyles = StyleSheet.create({
+const iiStyles = createScaledStyles({
   cardShadow: {
     width: "100%",
     borderRadius: 16,
@@ -230,13 +232,32 @@ function ResultsBackground() {
   );
 }
 
+/** Landscape iPad only: a ref-able wrapper so the auto-scroll knows the pane offset. */
+function RightPane({
+  paneRef,
+  on,
+  children,
+}: {
+  paneRef: React.MutableRefObject<ViewInstance | null>;
+  on: boolean;
+  children: React.ReactNode;
+}) {
+  if (!on) return <>{children}</>;
+  return (
+    <View ref={paneRef} collapsable={false}>
+      {children}
+    </View>
+  );
+}
+
 const ResultsScreen = () => {
   const navigation = useNavigation<Nav>();
   const queryClient = useQueryClient();
   usePreventBack();
   const { t } = useTranslation();
   const { width: screenW, height: screenH } = useWindowDimensions();
-  const isTablet = screenW >= 768 && screenW > screenH;
+  const { sz } = useScale();
+  const isTablet = Math.min(screenW, screenH) >= 768;
 
   /* ── Store selectors ────────────────────────────────────────────────────── */
   const players = useGameStore((s) => s.players);
@@ -308,6 +329,8 @@ const ResultsScreen = () => {
 
   /* ── Per-answer layout Y capture (for scroll-to-reveal) ─────────────────── */
   const answerLayouts = useRef<Record<number, number>>({});
+  /** Landscape iPad: the right pane; answer y values are relative to it. */
+  const rightPaneRef = useRef<ViewInstance | null>(null);
 
   /* ── Answer pop animations ──────────────────────────────────────────────── */
   const ansOpacity = useRef(
@@ -353,7 +376,7 @@ const ResultsScreen = () => {
   const exitOverlayOp = useRef(new Animated.Value(0)).current;
 
   /* ── Timer intro size: larger to really fill the screen ─────────────────── */
-  const timerIntroSize = Math.min(screenW * 0.88, 320);
+  const timerIntroSize = Math.min(screenW * 0.88, sz(320));
 
   const discussionSessionKey = useMemo(
     () => `${baseQuestionId ?? ""}-${round ?? 0}`,
@@ -994,10 +1017,33 @@ const ResultsScreen = () => {
       // Scroll so this answer card is in view as it pops in
       const layoutY = answerLayouts.current[i];
       if (layoutY !== undefined) {
-        scrollRef.current?.scrollTo({
-          y: Math.max(0, layoutY - 80),
-          animated: true,
-        });
+        const pane = rightPaneRef.current;
+        // measureLayout needs a native component ref (not a node handle): the
+        // scroll view's inner content view.
+        const inner = (scrollRef.current as any)?.getInnerViewRef?.();
+        const scrollToAnswer = (offset: number) =>
+          scrollRef.current?.scrollTo({
+            y: Math.max(0, offset + layoutY - 80),
+            animated: true,
+          });
+        if (pane && inner) {
+          // Two-pane (landscape iPad): the answers sit in the right pane, so add
+          // the pane's own offset inside the scroll content.
+          try {
+            pane.measureLayout(
+              inner,
+              (_x, paneY) => scrollToAnswer(paneY),
+              () => scrollToAnswer(0),
+            );
+          } catch {
+            scrollToAnswer(0);
+          }
+        } else {
+          scrollRef.current?.scrollTo({
+            y: Math.max(0, layoutY - 80),
+            animated: true,
+          });
+        }
       }
 
       // Pop: scale overshoot (QuestionScreen-style stamp) + fade + slide up
@@ -1224,11 +1270,14 @@ const ResultsScreen = () => {
             alignItems: isTablet ? "center" : undefined,
           }}
         >
+          <TabletSplit
+            left={
+          <>
           {/* ── QUESTION HEADER — animates in during "title" phase ─────────── */}
           <Animated.View
             style={[
               { paddingHorizontal: 24 },
-              isTablet && { width: "100%", maxWidth: 560 },
+              isTablet && { width: "100%" },
               {
                 opacity: titleOp,
                 transform: [
@@ -1439,10 +1488,13 @@ const ResultsScreen = () => {
               </Animated.View>
             )}
           </Animated.View>
-
+          </>
+            }
+            right={
+          <RightPane paneRef={rightPaneRef} on={isTablet && screenW > screenH}>
           {/* ── PICK: who voted for whom ──────────────────────────────────── */}
           {questionType === "pick" && (
-            <View ref={guideAnswersRef} className="px-6 gap-8" style={isTablet ? { width: "100%", maxWidth: 560 } : undefined}>
+            <View ref={guideAnswersRef} className="px-6 gap-8" style={isTablet ? { width: "100%" } : undefined}>
               {votePairs.map(({ voter, target }, idx) => {
                 const voterImg = getAvatar(voter);
                 const targetImg = getAvatar(target);
@@ -1511,7 +1563,7 @@ const ResultsScreen = () => {
 
           {/* ── RATE / NUMBER: 2-per-row grid ─────────────────────────────── */}
           {(questionType === "rate" || questionType === "number") && (
-            <View ref={guideAnswersRef} className="px-6" style={[styles.rateNumberContainer, isTablet && { width: "100%", maxWidth: 560 }]}>
+            <View ref={guideAnswersRef} className="px-6" style={[styles.rateNumberContainer, isTablet && { width: "100%" }]}>
               {answerRows.map((row, rowIdx) => (
                 <View
                   key={`row-${rowIdx}`}
@@ -1580,7 +1632,7 @@ const ResultsScreen = () => {
 
           {/* ── INPUT: per-player card with blurred header + animated body ────── */}
           {questionType === "input" && (
-            <View ref={guideAnswersRef} className="px-6" style={[styles.inputAnswersContainer, isTablet && { width: "100%", maxWidth: 560 }]}>
+            <View ref={guideAnswersRef} className="px-6" style={[styles.inputAnswersContainer, isTablet && { width: "100%" }]}>
               {answerEntries.map(({ player, answer }, idx) => {
                 const avatar = getAvatar(player);
                 const playerIdx = players.findIndex((p) => p.id === player.id);
@@ -1604,6 +1656,9 @@ const ResultsScreen = () => {
               })}
             </View>
           )}
+          </RightPane>
+            }
+          />
         </ScrollView>
 
         {/* ── TIMER INTRO OVERLAY ──────────────────────────────────────────── */}
@@ -1751,7 +1806,7 @@ const TIMER_HOLD_INSET = 14;
 const TIMER_HOLD_SIZE = 155 - TIMER_HOLD_INSET * 2;
 const TIMER_HOLD_MS = 1100;
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   namePlateShadow: {
     shadowColor: "#fff",
     shadowOpacity: 1,

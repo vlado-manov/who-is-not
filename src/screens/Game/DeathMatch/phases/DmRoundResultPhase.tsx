@@ -11,6 +11,7 @@ import DmFrame from "../components/DmFrame";
 import DmTargetCard, { DmSeconds } from "../components/DmTargetCard";
 import { DM_UI } from "../dm.constants";
 import type { DmPlayerView, DmRoundResult } from "../dm.types";
+import { createScaledStyles } from "../../../../utils/scale";
 
 type Props = {
   roundNumber: number;
@@ -110,7 +111,7 @@ export default function DmRoundResultPhase({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createScaledStyles({
   row: {
     flexDirection: "row",
     alignItems: "center",
