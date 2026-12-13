@@ -922,20 +922,6 @@ class AudioManager {
     });
   }
 
-  static async playHeroSound() {
-    return this.enqueueSfx(async () => {
-      if (!this.sfxEnabled) return;
-      try {
-        const player = this.make(require("../../assets/audio/screena.wav"));
-        player.volume = 1 * this.sfxLevel;
-        player.play();
-        this.curtainPlayer = player;
-      } catch (error) {
-        console.warn("AudioManager: error playHeroSound", error);
-      }
-    });
-  }
-
   static async playCount() {
     return this.enqueueSfx(async () => {
       if (!this.sfxEnabled) return;

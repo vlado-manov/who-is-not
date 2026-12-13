@@ -76,7 +76,9 @@ module.exports = function withCamScreenRecorder(config) {
 
     for (const line of IMPORTS) {
       if (!contents.includes(line)) {
-        contents = contents.replace(/^(package .*\n)/m, `$1\n${line}`);
+        // Own line, ending in a newline: the template may put an import
+        // right after `package`, and two imports on one line don't compile.
+        contents = contents.replace(/^(package .*\n)/m, `$1${line}\n`);
       }
     }
     const classEnd = contents.lastIndexOf("}");
