@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleProp, View, ViewStyle, useWindowDimensions } from "react-native";
+import { ScrollView, StyleProp, View, ViewStyle, useWindowDimensions } from "react-native";
 
 import { useScale } from "../../utils/scale";
 
@@ -22,6 +22,14 @@ type Props = {
   /** Max width of the whole split as a share of the window (default 0.92). */
   maxWidthShare?: number;
   style?: StyleProp<ViewStyle>;
+  /**
+   * Landscape only: the split fills its parent's height, `left` stays fixed
+   * (vertically centred) and only `right` scrolls. The parent must give the
+   * split a height (e.g. flex: 1 in a non-scrolling container).
+   */
+  scrollRight?: boolean;
+  /** Padding inside the scrolling right pane (top / bottom). */
+  rightContentStyle?: StyleProp<ViewStyle>;
 };
 
 /**
@@ -43,6 +51,8 @@ export default function TabletSplit({
   gap = 24,
   maxWidthShare = 0.92,
   style,
+  scrollRight = false,
+  rightContentStyle,
 }: Props) {
   const { width, height } = useWindowDimensions();
   const { sz } = useScale();
@@ -54,6 +64,38 @@ export default function TabletSplit({
         {left}
         {right}
       </>
+    );
+  }
+
+  if (scrollRight) {
+    return (
+      <View
+        style={[
+          {
+            flex: 1,
+            flexDirection: "row",
+            alignItems: "stretch",
+            alignSelf: "center",
+            width: "100%",
+            maxWidth: width * maxWidthShare,
+            gap: sz(gap),
+          },
+          style,
+        ]}
+      >
+        <View style={{ flex: leftFlex, justifyContent: "center" }}>{left}</View>
+        <ScrollView
+          style={{ flex: rightFlex, minHeight: 0 }}
+          contentContainerStyle={[
+            { flexGrow: 1, justifyContent: "center" },
+            rightContentStyle,
+          ]}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {right}
+        </ScrollView>
+      </View>
     );
   }
 

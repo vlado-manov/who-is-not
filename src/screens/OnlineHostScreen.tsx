@@ -30,6 +30,8 @@ import { backgrounds } from "../../assets/backgrounds";
 import { useTranslation } from "react-i18next";
 import i18n, { normalizeLanguage } from "../i18n";
 import AudioManager from "../utils/audioManager";
+import VideoCallTip from "../components/game/VideoCallTip";
+import { useVideoCallTip } from "../game/useVideoCallTip";
 import { CreateGameStackParamList } from "../navigation/types";
 import {
   createMultiplayerRoom,
@@ -88,6 +90,11 @@ import {
 } from "../game/playerLimits";
 import PlayerLimitSheet from "../components/premium/PlayerLimitSheet";
 import { createScaledStyles, useScale, scaleOnce } from "../utils/scale";
+import {
+  DEV_PREVIEW_ROOM_CODE,
+  exitDevPreview,
+  isDevPreviewSession,
+} from "../dev/devOnlinePreview";
 
 type Nav = StackNavigationProp<CreateGameStackParamList, "OnlineHost">;
 
@@ -100,6 +107,8 @@ const isMainPack = (slug: string) => slug === "main" || slug === "main-pack";
 
 export default function OnlineHostScreen() {
   const { t, i18n } = useTranslation();
+  // Lab preview (seeded dev_ session): room already "created", no API / relay calls.
+  const devPreview = useMemo(() => isDevPreviewSession(), []);
   const { sz } = useScale();
   const {
     horizontalPadding,
@@ -139,11 +148,16 @@ export default function OnlineHostScreen() {
 
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
-  const [joinCode, setJoinCode] = useState<string | null>(null);
+  const [joinCode, setJoinCode] = useState<string | null>(
+    devPreview ? DEV_PREVIEW_ROOM_CODE : null,
+  );
   const [wsToken, setWsToken] = useState<string | null>(null);
-  const [hostSecret, setHostSecret] = useState<string | null>(null);
-  const [conn, setConn] = useState<ConnState>("idle");
-  const [participantCount, setParticipantCount] = useState(0);
+  const [hostSecret, setHostSecret] = useState<string | null>(
+    devPreview ? "dev" : null,
+  );
+  const [conn, setConn] = useState<ConnState>(devPreview ? "open" : "idle");
+  const videoTip = useVideoCallTip((!!joinCode && conn === "open") || devPreview);
+  const [participantCount, setParticipantCount] = useState(devPreview ? 4 : 0);
   const gameSettings = useGameStore((s) => s.gameSettings);
   const setGameSettings = useGameStore((s) => s.setGameSettings);
   const [selectedLives, setSelectedLives] = useState<3 | 5>(
@@ -160,8 +174,8 @@ export default function OnlineHostScreen() {
   const [openTimeDropdown, setOpenTimeDropdown] = useState(false);
   const settingsOpacity = useRef(new Animated.Value(1)).current;
   const settingsTranslateY = useRef(new Animated.Value(0)).current;
-  const roomOpacity = useRef(new Animated.Value(0)).current;
-  const roomTranslateY = useRef(new Animated.Value(22)).current;
+  const roomOpacity = useRef(new Animated.Value(devPreview ? 1 : 0)).current;
+  const roomTranslateY = useRef(new Animated.Value(devPreview ? 0 : 22)).current;
   const playersPulse = useRef(new Animated.Value(1)).current;
   const startCtaOpacity = useRef(new Animated.Value(0)).current;
   const startCtaScale = useRef(new Animated.Value(0.8)).current;
@@ -246,6 +260,10 @@ export default function OnlineHostScreen() {
   }, [settings.soundEnabled, updateSettings]);
 
   useEffect(() => {
+    if (devPreview) {
+      setPacksLoading(false);
+      return;
+    }
     let cancelled = false;
     fetchQuestionPacks({ userId })
       .then((packs) => {
@@ -383,7 +401,7 @@ export default function OnlineHostScreen() {
   useEffect(() => {
     if (!joinCode || !hostSecret) return;
     const key = `${capacityBase}:${hasOnlinePerk}`;
-    if (sentCapacityRef.current === key) return;
+    if (devPreview || sentCapacityRef.current === key) return;
     sentCapacityRef.current = key;
     void hostSetMultiplayerCapacity(joinCode, {
       hostPlayerId,
@@ -396,7 +414,7 @@ export default function OnlineHostScreen() {
   }, [joinCode, hostSecret, hostPlayerId, capacityBase, hasOnlinePerk]);
 
   useEffect(() => {
-    if (!joinCode) return;
+    if (!joinCode || devPreview) return;
     const tick = () => {
       void getMultiplayerRoomMetadata(joinCode)
         .then((m) => {
@@ -478,6 +496,10 @@ export default function OnlineHostScreen() {
   const handleStartGame = useCallback(async () => {
     if (!joinCode) return;
     AudioManager.playButtonClick();
+    if (devPreview) {
+      Alert.alert("Lab preview", "Starting the game is disabled here.");
+      return;
+    }
     let count = participantCount;
     try {
       const meta = await getMultiplayerRoomMetadata(joinCode);
@@ -556,12 +578,16 @@ export default function OnlineHostScreen() {
           : t("online_ws_disconnected");
 
   const onBackPress = useCallback(() => {
+    if (devPreview) {
+      exitDevPreview(navigation);
+      return;
+    }
     if (joinCode && hostSecret) {
       setShowLeaveRoomModal(true);
     } else {
       goBackToMenu();
     }
-  }, [joinCode, hostSecret, goBackToMenu]);
+  }, [joinCode, hostSecret, goBackToMenu, devPreview, navigation]);
 
   const confirmLeaveAndCloseRoom = useCallback(async () => {
     if (!joinCode || !hostSecret) return;
@@ -588,7 +614,7 @@ export default function OnlineHostScreen() {
   }, []);
 
   useEffect(() => {
-    if (!joinCode || !userId) return;
+    if (!joinCode || !userId || devPreview) return;
     fetchFriends(userId)
       .then((data) => setFriendsForInvite(data.items))
       .catch(() => {});
@@ -652,6 +678,8 @@ export default function OnlineHostScreen() {
               <View style={styles.sheet}>
                 <SheetTopRow
                   helpMode="online"
+                  onInfo={videoTip.reopen}
+                  infoLabel={t("vct_info_label")}
                   onBack={onBackPress}
                   backLabel={t("back_btn")}
                   title={
@@ -1366,6 +1394,7 @@ export default function OnlineHostScreen() {
         onClose={() => setLockedSlot(null)}
         allowStore={false}
       />
+      {videoTip.visible && <VideoCallTip onClose={videoTip.close} />}
     </FullBleedStack>
   );
 }

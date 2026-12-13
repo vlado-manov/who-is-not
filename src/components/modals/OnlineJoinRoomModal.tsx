@@ -29,6 +29,7 @@ import { useGameStore } from "../../store/useGameStore";
 import { createOpaquePlayerId } from "../../utils/opaquePlayerId";
 import { usePlateModalCardWidth } from "./usePlateModalCardWidth";
 import { createScaledStyles, scaleOnce } from "../../utils/scale";
+import { MODAL_ORIENTATIONS } from "../../constants/modalOrientations";
 
 const CODE_LEN = 6;
 
@@ -37,12 +38,15 @@ type Props = {
   onDismiss: () => void;
   /** Called after join succeeds and session is applied to the store. */
   onJoined: () => void;
+  /** Dev lab only: render offline; "Join" never calls the server. */
+  devPreview?: boolean;
 };
 
 export default function OnlineJoinRoomModal({
   visible,
   onDismiss,
   onJoined,
+  devPreview = false,
 }: Props) {
   const { t } = useTranslation();
   const plateWidth = usePlateModalCardWidth();
@@ -97,6 +101,10 @@ export default function OnlineJoinRoomModal({
       return;
     }
     setJoinError(null);
+    if (devPreview) {
+      setJoinError("Lab preview: not connected to a server.");
+      return;
+    }
     setJoining(true);
     try {
       const res = await joinMultiplayerRoom(normalizedCode, {
@@ -134,10 +142,11 @@ export default function OnlineJoinRoomModal({
     } finally {
       setJoining(false);
     }
-  }, [applyOnlinePartySession, guestPlayerId, hasOnlinePerk, normalizedCode, onJoined, t]);
+  }, [applyOnlinePartySession, devPreview, guestPlayerId, hasOnlinePerk, normalizedCode, onJoined, t]);
 
   return (
     <Modal
+supportedOrientations={MODAL_ORIENTATIONS}
       visible={visible}
       transparent
       animationType="fade"

@@ -21,6 +21,7 @@ import { useTranslation } from "react-i18next";
 import { backgrounds } from "../../../assets/backgrounds";
 import type { ScrollViewInstance } from "react-native";
 import { createScaledStyles, getScaleOnce, scaleOnce, useScale } from "../../utils/scale";
+import { MODAL_ORIENTATIONS } from "../../constants/modalOrientations";
 
 const PANEL_MAX_H = 520; // placeholder; the live cap comes from usePanelMaxH
 
@@ -121,6 +122,7 @@ export default function DiscussionChatOverlay({
 
   return (
     <Modal
+supportedOrientations={MODAL_ORIENTATIONS}
       visible={visible}
       transparent
       animationType="none"

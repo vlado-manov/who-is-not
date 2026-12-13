@@ -34,11 +34,7 @@ import { useLanguageLogoFlip } from "../hooks/useLanguageLogoFlip";
 import { trackPlayerSessionStarted } from "../api/analytics";
 import { useResponsive } from "../utils/responsive";
 import { useProfileAvatarSource } from "../hooks/useProfileAvatarSource";
-import { useCanUseDevLab } from "../hooks/useCanUseDevLab";
-import ScreenTopBar, {
-  SCREEN_TOP_BAR_GUTTER,
-  ScreenTopButton,
-} from "../components/common/ScreenTopBar";
+import ScreenTopBar from "../components/common/ScreenTopBar";
 import { useUserSettingsSheet } from "../context/UserSettingsModalContext";
 import CustomText from "../components/common/CustomText";
 import LanguageSelector from "../components/LanguageSelector";
@@ -109,7 +105,6 @@ const LOGO_RAISE = 44;
 
 const MenuPlayScreen = () => {
   const { t, i18n } = useTranslation();
-  const canUseDevLab = useCanUseDevLab();
   const navigation = useNavigation<Nav>();
   const { openUserSettings } = useUserSettingsSheet();
   const [joinModalVisible, setJoinModalVisible] = useState(false);
@@ -494,16 +489,47 @@ const MenuPlayScreen = () => {
     <FullBleedStack
       rootStyle={styles.root}
       backdrop={
-        <ImageBackgroundWithLoadGate
-          source={MENU_BACKGROUND}
-          style={StyleSheet.absoluteFill}
-          resizeMode="cover"
-          // Softer, darker background so the cards and logo stand out.
-          blurIntensity={25}
-        >
-          <View pointerEvents="none" style={styles.backgroundDim} />
-          <WarmBubblesOverlay variant="normal" />
-        </ImageBackgroundWithLoadGate>
+        isLandscapeTablet ? (
+          // Landscape iPad: the portrait art turned 90° so it fills the wide
+          // screen; the dim and the bubbles stay upright on top.
+          <View style={[StyleSheet.absoluteFill, { overflow: "hidden" }]}>
+            <View
+              style={{
+                position: "absolute",
+                width: windowHeight,
+                height: windowWidth,
+                left: (windowWidth - windowHeight) / 2,
+                top: (windowHeight - windowWidth) / 2,
+                transform: [{ rotate: "90deg" }],
+              }}
+            >
+              <ImageBackgroundWithLoadGate
+                source={MENU_BACKGROUND}
+                style={StyleSheet.absoluteFill}
+                resizeMode="cover"
+                // 20% less blur than on phones (25).
+                blurIntensity={20}
+              />
+            </View>
+            {/* 20% lighter dim than on phones (0.25 -> 0.2). */}
+            <View
+              pointerEvents="none"
+              style={[styles.backgroundDim, { backgroundColor: "rgba(0,0,0,0.2)" }]}
+            />
+            <WarmBubblesOverlay variant="normal" />
+          </View>
+        ) : (
+          <ImageBackgroundWithLoadGate
+            source={MENU_BACKGROUND}
+            style={StyleSheet.absoluteFill}
+            resizeMode="cover"
+            // Softer, darker background so the cards and logo stand out.
+            blurIntensity={25}
+          >
+            <View pointerEvents="none" style={styles.backgroundDim} />
+            <WarmBubblesOverlay variant="normal" />
+          </ImageBackgroundWithLoadGate>
+        )
       }
     >
       <SafeAreaView style={styles.safe} edges={["left", "right"]}>
@@ -573,20 +599,6 @@ const MenuPlayScreen = () => {
           <LanguageSelector />
         </View>
 
-        {canUseDevLab && (
-          <View
-            style={[
-              styles.devButton,
-              { bottom: Math.max(insets.bottom, sz(12)) + sz(4) },
-            ]}
-          >
-            <ScreenTopButton
-              icon="bug-outline"
-              label={t("dev_lab_label")}
-              onPress={() => navigation.navigate("DevMultiplayerLab")}
-            />
-          </View>
-        )}
       </SafeAreaView>
       <CamIntroSheet
         visible={camIntroVisible}
@@ -648,12 +660,6 @@ const baseStyles = StyleSheet.create({
   languageDock: {
     alignItems: "center",
     paddingTop: 8,
-  },
-  // Dev builds only: the screen lab, out of the way in the bottom-left corner.
-  devButton: {
-    position: "absolute",
-    left: SCREEN_TOP_BAR_GUTTER,
-    zIndex: 16,
   },
   tiles: {
     flexDirection: "row",

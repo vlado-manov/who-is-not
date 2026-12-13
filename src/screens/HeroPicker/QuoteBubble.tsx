@@ -20,10 +20,12 @@ type Props = {
   translateY: Animated.Value;
   scale: Animated.Value;
   styles: any;
+  /** Extra overlay style (landscape iPad: keep the bubble over the stage pane). */
+  overlayStyle?: object;
 };
 
 export const QuoteBubble = forwardRef<QuoteBubbleHandle, Props>(
-  function QuoteBubble({ visible, opacity, translateY, scale, styles }, ref) {
+  function QuoteBubble({ visible, opacity, translateY, scale, styles, overlayStyle }, ref) {
     const { height: windowHeight } = useWindowDimensions();
     const { sz } = useScale();
     const quoteMaxHeight = Math.min(Math.round(windowHeight * 0.28), sz(260));
@@ -65,6 +67,7 @@ export const QuoteBubble = forwardRef<QuoteBubbleHandle, Props>(
         pointerEvents="none"
         style={[
           styles.quoteOverlay,
+          overlayStyle,
           {
             opacity,
             transform: [{ translateY }, { scale }],

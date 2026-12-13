@@ -17,6 +17,7 @@ import CamIconButton from "./CamIconButton";
 import CamText from "./CamText";
 import { useScale, useScaledStyles } from "../../utils/scale";
 import { CAM_UI } from "../../screens/Cam/cam.constants";
+import { MODAL_ORIENTATIONS } from "../../constants/modalOrientations";
 
 type Props = {
   visible: boolean;
@@ -84,6 +85,7 @@ export default function CamSheet({
 
   return (
     <Modal
+supportedOrientations={MODAL_ORIENTATIONS}
       visible={visible}
       transparent
       animationType="fade"

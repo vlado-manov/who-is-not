@@ -33,12 +33,19 @@
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "193352044983-goba5qprl5adbi7r0haphodn42qdo64n.apps.googleusercontent.com",
         "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "193352044983-a15n4eogtfr29t1h9gtair8hfdcdlqrd.apps.googleusercontent.com"
       }
+    },
+    "simulator": {
+      "extends": "development",
+      "ios": {
+        "simulator": true
+      }
     }
   },
   "submit": {
     "production": {
       "ios": {
-        "appleTeamId": "87CV2MD2SS"
+        "appleTeamId": "87CV2MD2SS",
+        "ascAppId": "6841547539"
       },
       "android": {
         "track": "internal"

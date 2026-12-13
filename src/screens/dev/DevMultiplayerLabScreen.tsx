@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, ScrollView, View, StyleSheet } from "react-native";
+import { Alert, Pressable, ScrollView, View, StyleSheet } from "react-native";
 import { useDemoUnlocks } from "../../store/useDemoUnlocks";
 import { resetFirstGameGuide } from "../../game/useFirstGameGuide";
+import { resetVideoCallTip } from "../../game/useVideoCallTip";
 import {
   CompositeNavigationProp,
   useFocusEffect,
@@ -57,6 +58,9 @@ import {
   seedHeroButtons,
   seedOnlineSpectatorQuestion,
   seedOnlineSpectatorVote,
+  seedOnlineHostPreview,
+  seedOnlineGuestPreview,
+  seedOnlineResults,
 } from "../../dev/seedDevMultiplayerLab";
 import { useGameStore } from "../../store/useGameStore";
 import DevHeroPickerModal from "./DevHeroPickerModal";
@@ -65,6 +69,8 @@ import CamSheet from "../../components/cam/CamSheet";
 import CamText from "../../components/cam/CamText";
 import CamTextInput from "../../components/cam/CamTextInput";
 import type { QuestionTypeApi } from "../../types/question";
+import OnlineJoinRoomModal from "../../components/modals/OnlineJoinRoomModal";
+import OnlineWaitPlayersOverlay from "../../components/online/OnlineWaitPlayersOverlay";
 
 /** Longest question text the lab prompt accepts. */
 const QUESTION_TEXT_MAX = 160;
@@ -202,6 +208,61 @@ export default function DevMultiplayerLabScreen() {
     );
   };
 
+  /** Online previews: the join-room modal and the wait overlays (rendered offline). */
+  const [joinModalVisible, setJoinModalVisible] = useState(false);
+  const [waitPreview, setWaitPreview] = useState<{
+    variant: "popup" | "fullscreen";
+    messageKey: string;
+  } | null>(null);
+
+  const onlineRows: Row[] = [
+    {
+      label: "Online - host: room created, code + 4 players",
+      onPress: () => goCreate(seedOnlineHostPreview, "OnlineHost"),
+    },
+    {
+      label: "Online - guest waiting room (waiting for host)",
+      onPress: () => goCreate(seedOnlineGuestPreview, "OnlineJoin"),
+    },
+    {
+      label: "Online - host + video-call tip (first time)",
+      onPress: () => {
+        resetVideoCallTip();
+        goCreate(seedOnlineHostPreview, "OnlineHost");
+      },
+    },
+    {
+      label: "Online - guest + video-call tip (first time)",
+      onPress: () => {
+        resetVideoCallTip();
+        goCreate(seedOnlineGuestPreview, "OnlineJoin");
+      },
+    },
+    {
+      label: "Online - join room modal (enter code)",
+      onPress: () => setJoinModalVisible(true),
+    },
+    {
+      label: "Online wait - popup: other players (answers / votes)",
+      onPress: () =>
+        setWaitPreview({ variant: "popup", messageKey: "online_wait_other_players" }),
+    },
+    {
+      label: "Online wait - popup: hero / name / intro",
+      onPress: () =>
+        setWaitPreview({ variant: "popup", messageKey: "online_wait_hero_intro" }),
+    },
+    {
+      label: "Online wait - fullscreen (spectator style)",
+      onPress: () =>
+        setWaitPreview({ variant: "fullscreen", messageKey: "online_wait_other_players" }),
+    },
+    {
+      label: "Online results (no chat)",
+      onPress: () => go(() => seedOnlineResults(), "Results"),
+    },
+  ];
+
   const rows: Row[] = [
     {
       label: "Create - Players number",
@@ -289,6 +350,22 @@ export default function DevMultiplayerLabScreen() {
     {
       label: "Vote Now - voter 2",
       onPress: () => go(seedVoteScreen, "VoteNow", { voterIndex: 2 }),
+    },
+    {
+      label: "Results PROTOTYPE - pick",
+      onPress: () => navigation.navigate("DevResultsPrototype", { type: "pick" }),
+    },
+    {
+      label: "Results PROTOTYPE - number",
+      onPress: () => navigation.navigate("DevResultsPrototype", { type: "number" }),
+    },
+    {
+      label: "Results PROTOTYPE - rate",
+      onPress: () => navigation.navigate("DevResultsPrototype", { type: "rate" }),
+    },
+    {
+      label: "Results PROTOTYPE - input",
+      onPress: () => navigation.navigate("DevResultsPrototype", { type: "input" }),
     },
     {
       label: "Results - pick (answers revealed)",
@@ -569,6 +646,29 @@ export default function DevMultiplayerLabScreen() {
               />
             ))}
 
+            <CustomText variant="h6" className="text-white mt-4">
+              Online / multiplayer
+            </CustomText>
+            <CustomText variant="p-small" className="text-white/80 mb-1">
+              Fake room DEV42X with 5 players. Nothing connects to the relay or the
+              room API; the chat is local only. Leaving resets the game store.
+            </CustomText>
+            {onlineRows.map((r) => (
+              <View key={r.label}>
+                <CustomButton
+                  title={r.label}
+                  fullWidth
+                  btnSize="sm"
+                  fontSize="sm"
+                  onPress={r.onPress}
+                  backgroundImage={backgrounds.bg026}
+                  glow
+                  glowColor="rgba(41,255,25,0.8)"
+                  shadowColor="#005f07"
+                />
+              </View>
+            ))}
+
             {rows.map((r) => (
               <View key={r.label}>
                 <CustomButton
@@ -584,6 +684,25 @@ export default function DevMultiplayerLabScreen() {
             ))}
           </ScrollView>
       </SafeAreaView>
+      <OnlineJoinRoomModal
+        visible={joinModalVisible}
+        onDismiss={() => setJoinModalVisible(false)}
+        onJoined={() => setJoinModalVisible(false)}
+        devPreview
+      />
+      {waitPreview && (
+        <Pressable
+          style={[StyleSheet.absoluteFill, { zIndex: 50 }]}
+          onPress={() => setWaitPreview(null)}
+          accessibilityLabel="Tap to close the wait preview"
+        >
+          <OnlineWaitPlayersOverlay
+            visible
+            variant={waitPreview.variant}
+            messageKey={waitPreview.messageKey}
+          />
+        </Pressable>
+      )}
       <DevHeroPickerModal
         visible={heroPickerVisible}
         onClose={handleHeroPickerClose}

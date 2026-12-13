@@ -1,5 +1,6 @@
 import {
   createAudioPlayer,
+  setAudioModeAsync,
   type AudioSource,
   type AudioPlayer,
 } from "expo-audio";
@@ -456,7 +457,23 @@ class AudioManager {
    * everything else the app loads then (the hero pictures, in particular).
    * Each is made the first time its screen needs it and kept from then on.
    */
+  /**
+   * Sound mixes with other apps: online games are played over a video call
+   * (WhatsApp, Messenger, Viber, FaceTime), and our music and effects must
+   * never pause, duck or take the call's audio. `mixWithOthers` = iOS category
+   * option MixWithOthers; on Android no audio focus is requested at all.
+   * Silent switch still does not mute the game (as before).
+   */
+  private static configureSession(): void {
+    setAudioModeAsync({
+      playsInSilentMode: true,
+      interruptionMode: "mixWithOthers",
+      shouldPlayInBackground: false,
+    }).catch((e) => console.warn("AudioManager: setAudioModeAsync failed", e));
+  }
+
   static preloadAll(): void {
+    this.configureSession();
     try {
       this.bgPlayerFor("menu", this.TRACKS.menu.source);
       this.prewarming = true;

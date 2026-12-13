@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import CamText from "../cam/CamText";
 import AudioManager from "../../utils/audioManager";
 import { useScale, useScaledStyles } from "../../utils/scale";
+import { MODAL_ORIENTATIONS } from "../../constants/modalOrientations";
 
 export type MenuModeOption = {
   id: string;
@@ -136,6 +137,7 @@ export default function MenuModeReveal({
 
   return (
     <Modal
+supportedOrientations={MODAL_ORIENTATIONS}
       visible={visible}
       transparent
       animationType="none"

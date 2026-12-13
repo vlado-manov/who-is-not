@@ -6,7 +6,10 @@ type Frame = { width: number; height: number };
 
 /** Screen rectangles the captured photos fly between. */
 export function getCamPhotoRects(frame: Frame, bottomInset: number) {
-  const thumbWidth = CAM_LAYOUT.keepsakeThumbWidth;
+  // Landscape iPad: a wide frame makes the thumbnail short, so it is bigger there.
+  const landscapeTablet =
+    Math.min(frame.width, frame.height) >= 768 && frame.width > frame.height;
+  const thumbWidth = CAM_LAYOUT.keepsakeThumbWidth * (landscapeTablet ? 1.8 : 1);
   const thumbHeight = thumbWidth * (frame.height / frame.width);
 
   const fullFrame: CamRect = {

@@ -32,7 +32,6 @@ import CustomText from "../../components/common/CustomText";
 import CamButton from "../../components/cam/CamButton";
 import CamText from "../../components/cam/CamText";
 import CustomButton from "../../components/common/CustomButton";
-import CardAmbienceCanvas from "../../components/game/CardAmbienceCanvas";
 
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -58,14 +57,10 @@ import {
   subscribeMultiplayerRelay,
 } from "../../api/multiplayerRelay";
 import {
-  DISCUSSION_CHAT_MESSAGE_TYPE,
   DISCUSSION_SKIP_VOTE_MESSAGE_TYPE,
   mpPhasePreVote,
 } from "../../constants/onlineLobby";
 import OnlineWaitPlayersOverlay from "../../components/online/OnlineWaitPlayersOverlay";
-import FloatingChatDock, {
-  type ChatLine,
-} from "../../components/discussion/FloatingChatDock";
 import { getOnlinePlayerIndex } from "../../utils/onlinePlayerIndex";
 import { PARTY_ABSOLUTE_MAX } from "../../game/playerLimits";
 import type { ScrollViewInstance, ViewInstance } from "react-native";
@@ -88,125 +83,61 @@ type ScreenPhase = "answers" | "title" | "timer_intro" | "running";
 /** Max animated answer slots — enough for any game configuration. */
 const MAX_ANS = PARTY_ABSOLUTE_MAX;
 
-const PLAYER_COLORS = [
-  "#F0A020",
-  "#9B59B6",
-  "#1ABC9C",
-  "#E91E63",
-  "#3498DB",
-  "#E67E22",
-  "#2ECC71",
-  "#E74C3C",
-];
+const INK = "#592410";
+const CREAM = "#fff4d6";
+const CREAM_DEEP = "#f6dfb4";
+const ACCENT = "#E8590C";
 
 const DISCUSSION_COUNTDOWN_FRAME_URI =
   "https://pub-ec31b9c7bbbc404ebb58e9011a72c729.r2.dev/images/gallery/3db0af2c-1a13-4110-96e2-b79348d66976-border1.webp";
 
-/* ── InputAnswerItem — card with blurred header + bg005 body + Skia glow ─── */
-const InputAnswerItem = React.memo(function InputAnswerItem({
-  player,
-  answer,
-  playerColor,
-  avatar,
-}: {
-  player: Player;
-  answer: string;
-  playerColor: string;
-  avatar: ImageSourcePropType | undefined;
-}) {
-  return (
-    <View style={iiStyles.cardShadow}>
-      <View style={iiStyles.cardClip}>
-        <View style={[iiStyles.header, { borderBottomColor: playerColor + "170" }]}>
-          <BlurView intensity={18} tint="default" style={StyleSheet.absoluteFill} />
-          <View style={iiStyles.headerWhiten} />
-          <View style={[iiStyles.headerTint, { backgroundColor: playerColor + "32" }]} />
-          {avatar ? (
-            <AppImage source={avatar} style={iiStyles.avatar} contentFit="contain" />
-          ) : (
-            <View style={[iiStyles.avatarFallback, { borderColor: playerColor }]} />
-          )}
-          <CustomText
-            variant="h6"
-            textColor={playerColor}
-            style={[iiStyles.name, { fontSize: scaleOnce(16) }]}
-          >
-            {player.name.toUpperCase()}
-          </CustomText>
-        </View>
+/** One decimal ("7.0"); very large numbers are rounded so the card stays one line. */
+function formatAverage(n: number): string {
+  return Math.abs(n) >= 1000 ? Math.round(n).toString() : n.toFixed(1);
+}
 
-        <ImageBackground source={backgrounds.bg005} style={iiStyles.body} resizeMode="cover">
-          <CardAmbienceCanvas color={playerColor} />
-          <CustomText variant="h4" allowWrap={false} style={iiStyles.answerText}>
-            {answer}
-          </CustomText>
-        </ImageBackground>
-      </View>
+/** Profile images are finished art: shown as they are, no frame, no rounding. */
+function ProfileArt({ source, size }: { source: ImageSourcePropType | undefined; size: number }) {
+  const px = scaleOnce(size);
+  if (!source) return <View style={{ width: px, height: px }} />;
+  return <AppImage source={source} style={{ width: px, height: px }} contentFit="contain" />;
+}
+
+/** Pick: a cream card with the player's profile art and name. */
+function PairCard({ player, avatar }: { player: Player; avatar: ImageSourcePropType | undefined }) {
+  return (
+    <View style={pairStyles.card}>
+      <ProfileArt source={avatar} size={110} />
+      <CustomText
+        variant="h4-headline"
+        textColor={INK}
+        style={pairStyles.name}
+        numberOfLines={1}
+      >
+        {player.name}
+      </CustomText>
     </View>
   );
-});
+}
 
-const iiStyles = createScaledStyles({
-  cardShadow: {
-    width: "100%",
-    borderRadius: 16,
+const pairStyles = createScaledStyles({
+  card: {
+    width: "45%",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 16,
+    paddingHorizontal: 8,
+    borderRadius: 24,
+    backgroundColor: CREAM,
+    borderWidth: 3,
+    borderColor: CREAM_DEEP,
     shadowColor: "#000",
-    shadowOpacity: 0.28,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 7 },
-    elevation: 14,
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
   },
-  cardClip: {
-    borderRadius: 16,
-    overflow: "hidden",
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    overflow: "hidden",
-    borderBottomWidth: 2.5,
-  },
-  avatar: {
-    width: 44,
-    height: 44,
-  },
-  avatarFallback: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 2,
-    backgroundColor: "rgba(255,255,255,0.3)",
-  },
-  headerWhiten: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(255,255,255,0.65)",
-  },
-  headerTint: {
-    ...StyleSheet.absoluteFill,
-  },
-  name: {
-    flexShrink: 1,
-  },
-  body: {
-    paddingHorizontal: 20,
-    paddingTop: 22,
-    paddingBottom: 18,
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: 100,
-    overflow: "hidden",
-  },
-  answerText: {
-    textAlign: "center",
-    color: "#2E1604",
-    width: "100%",
-    textShadowColor: "rgba(255,255,255,0.6)",
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3,
-  },
+  name: { textAlign: "center" },
 });
 
 const RESULTS_BG_URI =
@@ -258,6 +189,8 @@ const ResultsScreen = () => {
   const { width: screenW, height: screenH } = useWindowDimensions();
   const { sz } = useScale();
   const isTablet = Math.min(screenW, screenH) >= 768;
+  /** Landscape iPad: one column like portrait; question and answers capped and centred. */
+  const isLandscapeTablet = isTablet && screenW > screenH;
 
   /* ── Store selectors ────────────────────────────────────────────────────── */
   const players = useGameStore((s) => s.players);
@@ -301,7 +234,6 @@ const ResultsScreen = () => {
   useSyncHeroesStore();
 
   const [secondsLeft, setSecondsLeft] = useState(discussionSeconds);
-  const [discussionMessages, setDiscussionMessages] = useState<ChatLine[]>([]);
   const [skipVoteByPlayer, setSkipVoteByPlayer] = useState<
     Record<string, boolean>
   >({});
@@ -413,21 +345,6 @@ const ResultsScreen = () => {
     return resolvePlayerHero(heroes, player)?.profileImage;
   };
 
-  const vanessaRateImage = useMemo(() => {
-    const v = heroes.find(
-      (h) =>
-        h.slug?.toLowerCase().replace(/-/g, "_") === "silent_vanessa" ||
-        h.slug?.toLowerCase().includes("vanessa"),
-    );
-    return v?.rateImage;
-  }, [heroes]);
-
-  const getRateImage = (player: Player): ImageSourcePropType | null => {
-    if (!player.characterId) return vanessaRateImage ?? null;
-    const char = resolvePlayerHero(heroes, player);
-    return char?.rateImage ?? vanessaRateImage ?? null;
-  };
-
   const baseQuestion: IQuestion | null = useMemo(() => {
     if (!baseQuestionId || !gameQuestions.length) return null;
     return gameQuestions.find((q) => q.id === baseQuestionId) ?? null;
@@ -462,21 +379,25 @@ const ResultsScreen = () => {
       .filter(Boolean) as { player: Player; answer: string }[];
   }, [answers, players, questionType]);
 
-  const answerRows = useMemo(() => {
-    const rows: { player: Player; answer: string }[][] = [];
-    for (let i = 0; i < answerEntries.length; i += 2) {
-      rows.push(answerEntries.slice(i, i + 2));
-    }
-    return rows;
-  }, [answerEntries]);
+  /** Rate / number: the mean of the numeric answers (null when none parse). */
+  const average = useMemo(() => {
+    if (questionType !== "rate" && questionType !== "number") return null;
+    const nums = answerEntries
+      .map(({ answer }) => Number(answer.replace(",", ".")))
+      .filter((n) => Number.isFinite(n));
+    if (!nums.length) return null;
+    return nums.reduce((sum, n) => sum + n, 0) / nums.length;
+  }, [answerEntries, questionType]);
+  /** The average card is the first animated slot when it is shown. */
+  const averageSlots = average != null ? 1 : 0;
 
   const totalAnswerItems = useMemo(() => {
     if (questionType === "pick") return votePairs.length;
     if (questionType === "rate" || questionType === "number")
-      return answerEntries.length;
+      return answerEntries.length + averageSlots;
     if (questionType === "input") return answerEntries.length;
     return 0;
-  }, [questionType, votePairs.length, answerRows.length, answerEntries.length]);
+  }, [questionType, votePairs.length, answerEntries.length, averageSlots]);
 
   /* ── TIMER LOGIC ─────────────────────────────────────────────────────────── */
 
@@ -688,37 +609,9 @@ const ResultsScreen = () => {
         if (pid) setSkipVoteByPlayer((prev) => ({ ...prev, [pid]: true }));
         return;
       }
-      if (d.type !== DISCUSSION_CHAT_MESSAGE_TYPE) return;
-      if (typeof d.fromPlayerId !== "string" || typeof d.text !== "string")
-        return;
-      const fromId = d.fromPlayerId;
-      const bodyText = d.text;
-      const st = useGameStore.getState();
-      const name = st.players.find((p) => p.id === fromId)?.name ?? "?";
-      const mine = fromId === st.onlinePlayerId;
-      const id = `${d.ts ?? Date.now()}-${fromId}-${Math.random()
-        .toString(36)
-        .slice(2, 9)}`;
-      setDiscussionMessages((prev) => [
-        ...prev,
-        {
-          id,
-          playerId: fromId,
-          name,
-          text: bodyText,
-          ts: typeof d.ts === "number" ? d.ts : Date.now(),
-          mine,
-        },
-      ]);
     });
     return () => unsub();
   }, [mode]);
-
-  useEffect(() => {
-    return () => {
-      setDiscussionMessages([]);
-    };
-  }, []);
 
   /* ── FOCUS EFFECT: stop previous audio + reset everything on focus ─────────── */
 
@@ -1182,15 +1075,6 @@ const ResultsScreen = () => {
     }).start();
   };
 
-  const sendDiscussionChat = (text: string) => {
-    const trimmed = text.trim();
-    if (!trimmed || mode !== "ONLINE") return;
-    sendMultiplayerRelay({
-      type: DISCUSSION_CHAT_MESSAGE_TYPE,
-      text: trimmed.slice(0, 500),
-    });
-  };
-
   /* ── Per-answer animated wrapper style ────────────────────────────────── */
 
   const answerItemStyle = (i: number) => ({
@@ -1266,11 +1150,13 @@ const ResultsScreen = () => {
           contentContainerStyle={{
             paddingVertical: 96,
             paddingBottom: 140,
-            gap: 32,
+            // Tablets: room for the timer that hangs below the question plate.
+            gap: isTablet ? sz(84) : 32,
             alignItems: isTablet ? "center" : undefined,
           }}
         >
           <TabletSplit
+            enabled={false}
             left={
           <>
           {/* ── QUESTION HEADER — animates in during "title" phase ─────────── */}
@@ -1278,6 +1164,7 @@ const ResultsScreen = () => {
             style={[
               { paddingHorizontal: 24 },
               isTablet && { width: "100%" },
+              isLandscapeTablet && { maxWidth: sz(640), alignSelf: "center" },
               {
                 opacity: titleOp,
                 transform: [
@@ -1292,7 +1179,8 @@ const ResultsScreen = () => {
               },
             ]}
           >
-            <View ref={guidePlateRef} style={styles.namePlateShadow}>
+            <View ref={guidePlateRef} style={styles.plateWrap}>
+            <View style={styles.namePlateShadow}>
               <ImageBackground
                 source={backgrounds.bg005}
                 resizeMode="stretch"
@@ -1364,7 +1252,7 @@ const ResultsScreen = () => {
                       className="text-center"
                       textColor="#592410"
                       allowWrap
-                      sizeDelta={10}
+                      sizeDelta={isTablet ? 20 : 10}
                       style={{ fontFamily: "SofiaSansExtraCondensed-SemiBold" }}
                     >
                       {baseQuestion?.text}
@@ -1395,6 +1283,13 @@ const ResultsScreen = () => {
                   </>
                 )}
               </ImageBackground>
+            </View>
+            <View style={styles.resultsBadge} pointerEvents="none">
+              <Ionicons name="stats-chart" size={sz(15)} color={ACCENT} />
+              <CustomText variant="p-small" textColor="#762a05" style={styles.bold}>
+                {t("results_badge")}
+              </CustomText>
+            </View>
             </View>
 
             {/* Normal timer — springs in after timer_intro overlay exits */}
@@ -1449,7 +1344,9 @@ const ResultsScreen = () => {
                                 {
                                   translateY: skipHold.interpolate({
                                     inputRange: [0, 1],
-                                    outputRange: [TIMER_HOLD_SIZE, 0],
+                                    // Same scale as the fill's (scaled) height,
+                                    // so it hides completely at rest on tablets.
+                                    outputRange: [scaleOnce(TIMER_HOLD_SIZE), 0],
                                   }),
                                 },
                               ],
@@ -1491,68 +1388,93 @@ const ResultsScreen = () => {
           </>
             }
             right={
-          <RightPane paneRef={rightPaneRef} on={isTablet && screenW > screenH}>
-          {/* ── PICK: who voted for whom ──────────────────────────────────── */}
+          <RightPane paneRef={rightPaneRef} on={false}>
+          {/* ── PICK: one card pair per vote (voter → target) ──────────────── */}
           {questionType === "pick" && (
-            <View ref={guideAnswersRef} className="px-6 gap-8" style={isTablet ? { width: "100%" } : undefined}>
-              {votePairs.map(({ voter, target }, idx) => {
-                const voterImg = getAvatar(voter);
-                const targetImg = getAvatar(target);
+            <View ref={guideAnswersRef} className="px-6" style={[
+              styles.answersList,
+              isTablet && { width: "100%" },
+              isLandscapeTablet && styles.answersCentered,
+            ]}>
+              {votePairs.map(({ voter, target }, idx) => (
+                <Animated.View
+                  key={idx}
+                  style={[answerItemStyle(idx)]}
+                  onLayout={(e) => {
+                    answerLayouts.current[idx] = e.nativeEvent.layout.y;
+                  }}
+                >
+                  <View style={styles.pairRow}>
+                    <PairCard player={voter} avatar={getAvatar(voter)} />
+                    <AppImage
+                      source={game_images.rightArrow}
+                      style={styles.pairArrow}
+                      contentFit="contain"
+                    />
+                    <PairCard player={target} avatar={getAvatar(target)} />
+                  </View>
+                </Animated.View>
+              ))}
+            </View>
+          )}
+
+          {/* ── RATE / NUMBER: the average first, then one row per player ──── */}
+          {(questionType === "rate" || questionType === "number") && (
+            <View ref={guideAnswersRef} className="px-6" style={[
+              styles.answersList,
+              isTablet && { width: "100%" },
+              isLandscapeTablet && styles.answersCentered,
+            ]}>
+              {average != null && (
+                <Animated.View
+                  style={[answerItemStyle(0)]}
+                  onLayout={(e) => {
+                    answerLayouts.current[0] = e.nativeEvent.layout.y;
+                  }}
+                >
+                  <ImageBackground
+                    source={backgrounds.bg015}
+                    resizeMode="cover"
+                    imageStyle={{ borderRadius: 22 }}
+                    style={styles.avgCard}
+                  >
+                    <CustomText variant="p-small" textColor={CREAM} style={styles.avgLabel}>
+                      {t(questionType === "rate" ? "results_average_rating" : "results_average_answer").toUpperCase()}
+                    </CustomText>
+                    <View style={styles.avgRow}>
+                      <Ionicons name="sparkles" size={sz(26)} color="#F0A020" />
+                      <CustomText variant="h1" textColor="#ffffff" style={styles.avgValue}>
+                        {formatAverage(average)}
+                      </CustomText>
+                      <Ionicons name="sparkles" size={sz(26)} color="#F0A020" />
+                    </View>
+                  </ImageBackground>
+                </Animated.View>
+              )}
+              {answerEntries.map(({ player, answer }, idx) => {
+                const slot = idx + averageSlots;
                 return (
                   <Animated.View
-                    key={idx}
-                    style={answerItemStyle(idx)}
+                    key={player.id}
+                    style={[answerItemStyle(slot)]}
                     onLayout={(e) => {
-                      answerLayouts.current[idx] = e.nativeEvent.layout.y;
+                      answerLayouts.current[slot] = e.nativeEvent.layout.y;
                     }}
                   >
-                    <View style={styles.voteRow}>
-                      <View style={styles.voteSide}>
-                        {voterImg && (
-                          <AppImage
-                            source={voterImg}
-                            style={styles.avatar}
-                            contentFit="contain"
-                          />
-                        )}
-                        <CustomButton
-                          title={voter.name}
-                          appearance="tertiary"
-                          btnSize="xs"
-                          fontSize="sm"
-                          backgroundImage={backgrounds.bg018}
-                          glow
-                          fullWidth
-                          glowColor="rgba(255,204,0,1)"
-                          shadowColor="#834400"
-                          buttonClassName="-mt-4"
-                        />
-                      </View>
-                      <AppImage
-                        source={game_images.arrowRightVote}
-                        style={styles.arrow}
-                        contentFit="contain"
-                      />
-                      <View style={styles.voteSide}>
-                        {targetImg && (
-                          <AppImage
-                            source={targetImg}
-                            style={styles.avatar}
-                            contentFit="contain"
-                          />
-                        )}
-                        <CustomButton
-                          title={target.name}
-                          appearance="tertiary"
-                          btnSize="xs"
-                          fontSize="sm"
-                          backgroundImage={backgrounds.bg018}
-                          glow
-                          fullWidth
-                          glowColor="rgba(255,204,0,1)"
-                          shadowColor="#834400"
-                          buttonClassName="-mt-4"
-                        />
+                    <View style={styles.listRow}>
+                      <ProfileArt source={getAvatar(player)} size={52} />
+                      <CustomText
+                        variant="h5"
+                        textColor={INK}
+                        style={styles.listName}
+                        numberOfLines={1}
+                      >
+                        {player.name}
+                      </CustomText>
+                      <View style={styles.valuePill}>
+                        <CustomText variant="h4-headline" textColor={INK} numberOfLines={1}>
+                          {answer}
+                        </CustomText>
                       </View>
                     </View>
                   </Animated.View>
@@ -1561,99 +1483,36 @@ const ResultsScreen = () => {
             </View>
           )}
 
-          {/* ── RATE / NUMBER: 2-per-row grid ─────────────────────────────── */}
-          {(questionType === "rate" || questionType === "number") && (
-            <View ref={guideAnswersRef} className="px-6" style={[styles.rateNumberContainer, isTablet && { width: "100%" }]}>
-              {answerRows.map((row, rowIdx) => (
-                <View
-                  key={`row-${rowIdx}`}
-                  style={styles.rateNumberRow}
+          {/* ── INPUT: one card per player, profile art + answer bubble ───────── */}
+          {questionType === "input" && (
+            <View ref={guideAnswersRef} className="px-6" style={[
+              styles.answersList,
+              isTablet && { width: "100%" },
+              isLandscapeTablet && styles.answersCentered,
+            ]}>
+              {answerEntries.map(({ player, answer }, idx) => (
+                <Animated.View
+                  key={player.id}
+                  style={[answerItemStyle(idx)]}
                   onLayout={(e) => {
-                    const y = e.nativeEvent.layout.y;
-                    answerLayouts.current[rowIdx * 2] = y;
-                    if (row.length > 1) {
-                      answerLayouts.current[rowIdx * 2 + 1] = y;
-                    }
+                    answerLayouts.current[idx] = e.nativeEvent.layout.y;
                   }}
                 >
-                  {row.map(({ player, answer }, cellIdx) => {
-                    const entryIdx = rowIdx * 2 + cellIdx;
-                    const rateImg = getRateImage(player);
-                    const isLongText = false;
-                    return (
-                      <Animated.View
-                        key={player.id}
-                        style={[
-                          styles.rateNumberCell,
-                          answerItemStyle(entryIdx),
-                        ]}
-                      >
-                        <View style={styles.rateNumberImageWrap}>
-                          {rateImg && (
-                            <AppImage
-                              source={rateImg}
-                              style={styles.rateNumberImage}
-                              contentFit="contain"
-                            />
-                          )}
-                          <View style={styles.rateNumberOverlay}>
-                            <CustomText
-                              variant={isLongText ? "p-small" : "h4-headline"}
-                              style={[
-                                styles.rateNumberValue,
-                                questionType === "number" && styles.numberValue,
-                                isLongText && styles.rateNumberValueLong,
-                              ]}
-                            >
-                              {answer}
-                            </CustomText>
-                          </View>
-                        </View>
-                        <CustomButton
-                          title={player.name}
-                          appearance="tertiary"
-                          btnSize="xs"
-                          fontSize="sm"
-                          backgroundImage={backgrounds.bg018}
-                          glow
-                          fullWidth
-                          glowColor="rgba(255,204,0,1)"
-                          shadowColor="#834400"
-                          buttonClassName="-mt-1"
-                        />
-                      </Animated.View>
-                    );
-                  })}
-                  {row.length === 1 && <View style={styles.rateNumberCell} />}
-                </View>
+                  <View style={styles.inputCard}>
+                    <ProfileArt source={getAvatar(player)} size={72} />
+                    <View style={styles.inputBody}>
+                      <CustomText variant="p" textColor={INK} style={styles.bold}>
+                        {player.name}
+                      </CustomText>
+                      <View style={styles.bubble}>
+                        <CustomText variant="h5" textColor={INK} allowWrap>
+                          {answer}
+                        </CustomText>
+                      </View>
+                    </View>
+                  </View>
+                </Animated.View>
               ))}
-            </View>
-          )}
-
-          {/* ── INPUT: per-player card with blurred header + animated body ────── */}
-          {questionType === "input" && (
-            <View ref={guideAnswersRef} className="px-6" style={[styles.inputAnswersContainer, isTablet && { width: "100%" }]}>
-              {answerEntries.map(({ player, answer }, idx) => {
-                const avatar = getAvatar(player);
-                const playerIdx = players.findIndex((p) => p.id === player.id);
-                const resolvedColor = PLAYER_COLORS[(playerIdx >= 0 ? playerIdx : idx) % PLAYER_COLORS.length];
-                return (
-                  <Animated.View
-                    key={player.id}
-                    style={answerItemStyle(idx)}
-                    onLayout={(e) => {
-                      answerLayouts.current[idx] = e.nativeEvent.layout.y;
-                    }}
-                  >
-                    <InputAnswerItem
-                      player={player}
-                      answer={answer}
-                      playerColor={resolvedColor}
-                      avatar={avatar}
-                    />
-                  </Animated.View>
-                );
-              })}
             </View>
           )}
           </RightPane>
@@ -1745,15 +1604,6 @@ const ResultsScreen = () => {
           visible={mode === "ONLINE" && waitingPreVoteSync}
           variant="popup"
         />
-        {mode === "ONLINE" && (
-          <FloatingChatDock
-            messages={discussionMessages}
-            onSend={sendDiscussionChat}
-            translationKeyTitle="discussion_chat_title"
-            translationKeyPlaceholder="discussion_chat_placeholder"
-            translationKeyEmpty="discussion_chat_empty"
-          />
-        )}
 
         {/* ── EXIT TRANSITION OVERLAYS ─────────────────────────────────────── */}
         <Animated.View
@@ -1937,87 +1787,87 @@ const styles = createScaledStyles({
     borderTopWidth: 3,
     borderTopColor: "rgba(255,190,180,0.95)",
   },
-  /* ── Vote rows ────────────────────────────────────────────────────────── */
-  voteRow: {
+  /* ── Answers (pick pairs, rate / number rows, input cards) ─────────────── */
+  bold: { fontWeight: "800" },
+  plateWrap: { paddingTop: 16 },
+  resultsBadge: {
+    position: "absolute",
+    top: 0,
+    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: CREAM_DEEP,
+    borderWidth: 1,
+    borderColor: "rgba(160,110,60,0.45)",
+  },
+  answersList: { gap: 14 },
+  // Landscape iPad: one answer per row, capped like the question plate, centred.
+  answersCentered: { maxWidth: 640, alignSelf: "center" },
+  pairRow: {
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    flexDirection: "row",
-    marginTop: 24,
   },
-  voteSide: {
-    width: "40%",
-    alignItems: "center",
-  },
-  avatar: {
-    width: 120,
-    height: 120,
-  },
-  arrow: {
-    width: 120,
-    height: 120,
+  pairArrow: {
     position: "absolute",
     left: "50%",
-    top: "50%",
-    zIndex: -1,
-    transform: [{ translateX: -60 }, { translateY: -60 }],
+    marginLeft: -30,
+    width: 60,
+    height: 60,
+    zIndex: 2,
   },
-  /* ── Rate / Number grid ───────────────────────────────────────────────── */
-  rateNumberContainer: {
-    gap: 24,
+  avgCard: {
+    borderRadius: 22,
+    overflow: "hidden",
+    paddingVertical: 16,
+    alignItems: "center",
+    gap: 2,
   },
-  rateNumberRow: {
+  avgLabel: { letterSpacing: 3, fontWeight: "700" },
+  avgRow: { flexDirection: "row", alignItems: "center", gap: 18 },
+  avgValue: { fontSize: 64, lineHeight: 76, fontWeight: "900" },
+  listRow: {
     flexDirection: "row",
-    gap: 16,
-    width: "100%",
-  },
-  rateNumberCell: {
-    flex: 1,
-    minWidth: 0,
     alignItems: "center",
-    justifyContent: "center",
+    gap: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 18,
+    backgroundColor: "rgba(255,244,214,0.94)",
   },
-  rateNumberImageWrap: {
-    position: "relative",
-    width: "100%",
-    aspectRatio: 1,
+  listName: { flex: 1, fontWeight: "800" },
+  valuePill: {
+    minWidth: 64,
+    maxWidth: "45%",
     alignItems: "center",
-    justifyContent: "center",
+    paddingVertical: 6,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    backgroundColor: CREAM_DEEP,
   },
-  rateNumberImage: {
-    width: "100%",
-    height: "100%",
-  },
-  rateNumberOverlay: {
-    ...StyleSheet.absoluteFill,
+  inputCard: {
+    flexDirection: "row",
     alignItems: "center",
+    gap: 14,
+    padding: 14,
+    borderRadius: 24,
+    backgroundColor: CREAM,
+    shadowColor: "#000",
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 5,
   },
-  rateNumberValue: {
-    fontSize: 16,
-    paddingLeft: 18,
-    marginTop: 18,
-    color: "#000",
-    fontWeight: "900",
-    textShadowColor: "rgba(255,255,255,0.9)",
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 4,
-  },
-  /** Number answers: 2 pt larger than rate answers (same spot). */
-  numberValue: {
-    fontSize: 18,
-  },
-  rateNumberValueLong: {
-    paddingLeft: 8,
-    paddingRight: 8,
-    marginTop: 12,
-    fontSize: 12,
-    lineHeight: 16,
-    textAlign: "center",
-  },
-  /* ── Input answers ────────────────────────────────────────────────────── */
-  inputAnswersContainer: {
-    width: "100%",
-    gap: 16,
-    marginTop: 40,
+  inputBody: { flex: 1, gap: 6 },
+  bubble: {
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    backgroundColor: CREAM_DEEP,
   },
 });
 

@@ -8,6 +8,7 @@ import { ROUND_STATE_MESSAGE_TYPE } from "../constants/onlineLobby";
 import type { IQuestion } from "../types/question";
 import { GameMode } from "../api/analytics";
 import { pickRoundQuestions } from "../game/pickRoundQuestions";
+import { isImpostorCaught } from "../game/roundOutcome";
 
 export type Phase =
   | "lobby"
@@ -643,20 +644,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       const imposter = players.find((p) => p.id === imposterId);
       if (!imposter) return {};
 
-      const votedWinner = Object.entries(votes).reduce(
-        (acc, [voterId, targetId]) => {
-          if (voterId === imposterId) return acc;
-          acc[targetId] = (acc[targetId] || 0) + 1;
-          return acc;
-        },
-        {} as Record<string, number>,
-      );
-      const maxVotes = Math.max(0, ...Object.values(votedWinner));
-      const topTargets = Object.entries(votedWinner)
-        .filter(([, v]) => v === maxVotes && maxVotes > 0)
-        .map(([id]) => id);
-      const impostorLost =
-        topTargets.length === 1 && topTargets[0] === imposterId;
+      const impostorLost = isImpostorCaught(votes, imposterId, players.length);
 
       const nextLives: Record<string, number> = { ...lives };
       players.forEach((p) => {

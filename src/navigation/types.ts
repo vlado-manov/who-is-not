@@ -20,6 +20,8 @@ export type OnboardingStackParamList = {
   DevMultiplayerLab: undefined;
   /** __DEV__ only — button + background visual lab. */
   DevButtonLab: undefined;
+  /** __DEV__ only — results screen layout prototype. */
+  DevResultsPrototype: { type?: "pick" | "number" | "rate" | "input" } | undefined;
 };
 
 export type CreateGameStackParamList = {

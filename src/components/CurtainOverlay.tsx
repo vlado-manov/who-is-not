@@ -1,5 +1,5 @@
 // src/components/CurtainOverlay.tsx
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Easing,
@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { useTranslation } from "react-i18next";
 import { images } from "../../assets/images";
+import { BlurView } from "expo-blur";
 import AppImage from "./AppImage";
 import WebtzarIntro from "./WebtzarIntro";
 import CustomText from "./common/CustomText";
@@ -67,6 +68,32 @@ export default function CurtainOverlay({
   /** The window size can be 0 on Android before first layout — breaks logo/loader sizes. */
   const safeW = windowW > 0 ? windowW : 360;
   const safeH = windowH > 0 ? windowH : 640;
+  /**
+   * Landscape iPad: the logo is painted into the 4:3 welcome art (left ~2.5-53%
+   * of the width, bottom of its banner ~53% of the height). The art is shown
+   * with "cover", so map those points to the screen and put the prompt right
+   * under the logo, centred on it, at about twice the size.
+   */
+  const startUnderLogo = useMemo(() => {
+    if (!(Math.min(safeW, safeH) >= 768 && safeW > safeH)) return null;
+    const ART_W = 2048;
+    const ART_H = 1536;
+    const k = Math.max(safeW / ART_W, safeH / ART_H);
+    const offX = (safeW - ART_W * k) / 2;
+    const offY = (safeH - ART_H * k) / 2;
+    const left = offX + ART_W * k * 0.025;
+    const right = offX + ART_W * k * 0.53;
+    return {
+      style: {
+        left,
+        width: right - left,
+        right: undefined,
+        bottom: undefined,
+        top: offY + ART_H * k * 0.55,
+      },
+      size: Math.min(2.4, Math.max(1.6, (right - left) / 360)),
+    };
+  }, [safeW, safeH]);
   const { selectedBackgroundUri } = useWelcomeBackgroundVariant();
 
   const curtainTopSource =
@@ -116,8 +143,6 @@ export default function CurtainOverlay({
   const startButtonOpacity = useRef(new Animated.Value(0)).current;
   const startButtonTranslateY = useRef(new Animated.Value(28)).current;
   const startButtonScale = useRef(new Animated.Value(0.96)).current;
-  const idleBounce = useRef(new Animated.Value(0)).current;
-  const idleRotate = useRef(new Animated.Value(0)).current;
   const welcomeIdleLoopsStopRef = useRef<(() => void) | null>(null);
 
   const { t } = useTranslation();
@@ -147,62 +172,6 @@ export default function CurtainOverlay({
     welcomeIdleLoopsStopRef.current = null;
   };
 
-  const startWelcomeIdleLoops = () => {
-    stopWelcomeIdleLoops();
-    idleBounce.setValue(0);
-    idleRotate.setValue(0);
-    const bounceLoop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(idleBounce, {
-          toValue: -7,
-          duration: 320,
-          easing: Easing.out(Easing.quad),
-          useNativeDriver: true,
-        }),
-        Animated.timing(idleBounce, {
-          toValue: 0,
-          duration: 380,
-          easing: Easing.inOut(Easing.quad),
-          useNativeDriver: true,
-        }),
-        Animated.timing(idleBounce, {
-          toValue: -4,
-          duration: 220,
-          easing: Easing.out(Easing.quad),
-          useNativeDriver: true,
-        }),
-        Animated.timing(idleBounce, {
-          toValue: 0,
-          duration: 320,
-          easing: Easing.out(Easing.quad),
-          useNativeDriver: true,
-        }),
-        Animated.delay(900),
-      ]),
-    );
-    const rotateLoop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(idleRotate, {
-          toValue: 1,
-          duration: 1400,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(idleRotate, {
-          toValue: -1,
-          duration: 1400,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-    bounceLoop.start();
-    rotateLoop.start();
-    welcomeIdleLoopsStopRef.current = () => {
-      bounceLoop.stop();
-      rotateLoop.stop();
-    };
-  };
 
   useEffect(() => {
     if (!isWelcomeInitial) {
@@ -268,8 +237,6 @@ export default function CurtainOverlay({
     startButtonOpacity.setValue(0);
     startButtonTranslateY.setValue(28);
     startButtonScale.setValue(0.96);
-    idleBounce.setValue(0);
-    idleRotate.setValue(0);
     stopWelcomeIdleLoops();
     setWelcomeCanStart(false);
 
@@ -344,9 +311,7 @@ export default function CurtainOverlay({
             tension: 100,
             useNativeDriver: true,
           }),
-        ]).start(({ finished }) => {
-          if (finished && active) startWelcomeIdleLoops();
-        });
+        ]).start();
       });
     };
 
@@ -670,38 +635,16 @@ export default function CurtainOverlay({
                   <Animated.View
                     style={[
                       styles.startButtonWrap,
+                      startUnderLogo?.style,
                       { opacity: startButtonOpacity },
                     ]}
                     pointerEvents="none"
                   >
-                    <Animated.View
-                      style={{
-                        transform: [
-                          {
-                            translateY: Animated.add(
-                              startButtonTranslateY,
-                              idleBounce,
-                            ),
-                          },
-                          { scale: startButtonScale },
-                          {
-                            rotate: idleRotate.interpolate({
-                              inputRange: [-1, 1],
-                              outputRange: ["-3deg", "3deg"],
-                            }),
-                          },
-                        ],
-                      }}
-                    >
-                      <CustomText
-                        variant="h2"
-                        className="text-center"
-                        textColor="#fff8e8"
-                        shadow
-                      >
-                        {t("start_btn")}
-                      </CustomText>
-                    </Animated.View>
+                    <StartPrompt
+                  title={t("start_screen_title")}
+                  hint={t("start_screen_hint")}
+                  size={startUnderLogo?.size}
+                />
                   </Animated.View>
                 )}
                 {/* Full-screen tap target — active once loading is done */}
@@ -772,37 +715,18 @@ export default function CurtainOverlay({
 
           {welcomeCanStart && (
             <Animated.View
-              style={[styles.startButtonWrap, { opacity: startButtonOpacity }]}
+              style={[
+                styles.startButtonWrap,
+                startUnderLogo?.style,
+                { opacity: startButtonOpacity },
+              ]}
               pointerEvents="none"
             >
-              <Animated.View
-                style={{
-                  transform: [
-                    {
-                      translateY: Animated.add(
-                        startButtonTranslateY,
-                        idleBounce,
-                      ),
-                    },
-                    { scale: startButtonScale },
-                    {
-                      rotate: idleRotate.interpolate({
-                        inputRange: [-1, 1],
-                        outputRange: ["-3deg", "3deg"],
-                      }),
-                    },
-                  ],
-                }}
-              >
-                <CustomText
-                  variant="h2"
-                  className="text-center"
-                  textColor="#fff8e8"
-                  shadow
-                >
-                  {t("start_btn")}
-                </CustomText>
-              </Animated.View>
+              <StartPrompt
+                  title={t("start_screen_title")}
+                  hint={t("start_screen_hint")}
+                  size={startUnderLogo?.size}
+                />
             </Animated.View>
           )}
           {/* Full-screen tap target — active once loading is done */}
@@ -894,6 +818,240 @@ export default function CurtainOverlay({
     </View>
   );
 }
+
+/**
+ * The start prompt: the logo asks "Who is not?", this answers "Let's find
+ * out!" (English in every language, like the name). Entrance: the words rise
+ * one after another from behind an invisible line, the "!" pops in last, the
+ * yellow underline (the logo's "?" colour) draws from the left, then the small
+ * "tap anywhere" hint fades in and breathes. The title itself holds still
+ * afterwards: slow few-pixel motion on text reads as stutter.
+ */
+const START_ACCENT = "#FFC83D";
+const START_LINE_W = 80;
+const START_FONT = 32;
+const START_LINE_H = 40;
+const START_RISE = Easing.bezier(0.16, 1, 0.3, 1);
+
+function StartPrompt({
+  title,
+  hint,
+  size = 1,
+}: {
+  title: string;
+  hint: string;
+  /** Multiplier for every size (landscape iPad: much bigger, under the logo). */
+  size?: number;
+}) {
+  const fontSize = START_FONT * size;
+  const lineH = START_LINE_H * size;
+  const bang = title.endsWith("!");
+  const words = (bang ? title.slice(0, -1) : title).trim().split(/\s+/);
+  const rise = useRef(words.map(() => new Animated.Value(0))).current;
+  const pop = useRef(new Animated.Value(0)).current;
+  const line = useRef(new Animated.Value(0)).current;
+  const hintIn = useRef(new Animated.Value(0)).current;
+  const breath = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const wordsIn = Animated.stagger(
+      110,
+      rise.map((v) =>
+        Animated.timing(v, {
+          toValue: 1,
+          duration: 700,
+          easing: START_RISE,
+          useNativeDriver: true,
+        }),
+      ),
+    );
+    const intro = Animated.sequence([
+      Animated.delay(120),
+      wordsIn,
+      Animated.parallel([
+        Animated.spring(pop, {
+          toValue: 1,
+          friction: 4,
+          tension: 160,
+          useNativeDriver: true,
+        }),
+        Animated.timing(line, {
+          toValue: 1,
+          duration: 650,
+          easing: START_RISE,
+          useNativeDriver: true,
+        }),
+      ]),
+      Animated.timing(hintIn, {
+        toValue: 1,
+        duration: 500,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }),
+    ]);
+    // 0 -> 1 -> 0: ends where it starts, so the loop never jumps.
+    const breathLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(breath, {
+          toValue: 1,
+          duration: 1600,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(breath, {
+          toValue: 0,
+          duration: 1600,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    intro.start(({ finished }) => {
+      if (finished) breathLoop.start();
+    });
+    return () => {
+      intro.stop();
+      breathLoop.stop();
+    };
+  }, [rise, pop, line, hintIn, breath]);
+
+  return (
+    <View style={[startStyles.wrap, size > 1 && startStyles.panel]}>
+      {/* Landscape iPad: a frosted dark panel keeps the line readable over the busy art. */}
+      {size > 1 && (
+        <>
+          <BlurView intensity={30} tint="dark" style={StyleSheet.absoluteFill} />
+          <View style={[StyleSheet.absoluteFill, startStyles.panelTint]} />
+        </>
+      )}
+      <View style={startStyles.titleRow}>
+        {words.map((w, i) => (
+          <View
+            key={i}
+            style={[
+              startStyles.mask,
+              { height: lineH },
+              i < words.length - 1 && { marginRight: fontSize * 0.28 },
+            ]}
+          >
+            <Animated.View
+              style={{
+                opacity: rise[i].interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }),
+                transform: [
+                  {
+                    translateY: rise[i].interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [lineH, 0],
+                    }),
+                  },
+                ],
+              }}
+            >
+              <CustomText
+                variant="h2"
+                textColor="#ffffff"
+                style={[startStyles.title, { fontSize, lineHeight: lineH }]}
+              >
+                {w}
+              </CustomText>
+            </Animated.View>
+          </View>
+        ))}
+        {bang && (
+          <Animated.View
+            style={{
+              opacity: pop.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }),
+              transform: [
+                { scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.2, 1] }) },
+                { rotate: pop.interpolate({ inputRange: [0, 1], outputRange: ["-25deg", "0deg"] }) },
+              ],
+            }}
+          >
+            <CustomText
+              variant="h2"
+              textColor={START_ACCENT}
+              style={[startStyles.title, { fontSize, lineHeight: lineH }]}
+            >
+              !
+            </CustomText>
+          </Animated.View>
+        )}
+      </View>
+      <Animated.View
+        style={[
+          startStyles.line,
+          {
+            width: START_LINE_W * size,
+            height: 4 * Math.max(1, size * 0.7),
+            marginTop: 8 * size,
+            marginBottom: 14 * size,
+            transformOrigin: "left",
+            transform: [{ scaleX: line }],
+          },
+        ]}
+      />
+      <Animated.View
+        style={{
+          opacity: Animated.multiply(
+            hintIn,
+            breath.interpolate({ inputRange: [0, 1], outputRange: [0.5, 0.9] }),
+          ),
+        }}
+      >
+        <CustomText
+          variant="p-small"
+          textColor="#ffffff"
+          style={[startStyles.hint, { fontSize: 12 * Math.max(1, size * 0.75), letterSpacing: 3 * Math.max(1, size * 0.75) }]}
+        >
+          {hint.toUpperCase()}
+        </CustomText>
+      </Animated.View>
+    </View>
+  );
+}
+
+const startStyles = StyleSheet.create({
+  wrap: { alignItems: "center" },
+  titleRow: { flexDirection: "row", alignItems: "flex-end", justifyContent: "center" },
+  mask: { overflow: "hidden" },
+  panel: {
+    paddingHorizontal: 40,
+    paddingTop: 22,
+    paddingBottom: 24,
+    borderRadius: 30,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.14)",
+  },
+  panelTint: { backgroundColor: "rgba(40,10,24,0.5)" },
+  title: {
+    fontFamily: "TikTokSans-ExtraBold",
+    fontSize: START_FONT,
+    lineHeight: START_LINE_H,
+    letterSpacing: 0.3,
+    textAlign: "center",
+    // Hard dark-brown drop shadow, like the logo's lettering.
+    textShadowColor: "rgba(74,18,6,0.85)",
+    textShadowOffset: { width: 0, height: 3 },
+    textShadowRadius: 0,
+  },
+  line: {
+    width: START_LINE_W,
+    height: 4,
+    borderRadius: 2,
+    marginTop: 8,
+    marginBottom: 14,
+    backgroundColor: START_ACCENT,
+  },
+  hint: {
+    fontFamily: "TikTokSans-SemiBold",
+    fontSize: 12,
+    letterSpacing: 3,
+    textShadowColor: "rgba(0,0,0,0.6)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
+  },
+});
 
 const styles = StyleSheet.create({
   container: {

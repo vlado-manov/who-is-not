@@ -126,6 +126,26 @@ export async function fetchRandomFunFact(
   });
 }
 
+export type FunFactVote = "up" | "down" | "none";
+
+export type FunFactVoteResult = {
+  up: number;
+  down: number;
+  myVote: FunFactVote;
+};
+
+/** The backend identifies the voter by the install id the client sends on every call. */
+export async function voteFunFact(
+  funFactId: string,
+  vote: FunFactVote,
+): Promise<FunFactVoteResult> {
+  return apiPost<FunFactVoteResult>(
+    `/questions/fun-fact/${encodeURIComponent(funFactId)}/vote`,
+    { vote },
+    {},
+  );
+}
+
 export type CustomQuestionDto = {
   id: string;
   type: "pick" | "number" | "rate" | "input";

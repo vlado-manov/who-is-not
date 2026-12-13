@@ -14,6 +14,7 @@ import CamButton from "../../../components/cam/CamButton";
 import CamText from "../../../components/cam/CamText";
 import { CAM_FONT, CAM_UI } from "../cam.constants";
 import { TIKTOK_ACCENT } from "../../../constants/tiktokTheme";
+import { TABLET_BUTTON_MAX_WIDTH, useScale } from "../../../utils/scale";
 
 type Props = {
   /** Whose question it is — shown on the cover, just in case. */
@@ -50,8 +51,13 @@ export default function CamQuestionRevealPhase({
   const { width, height } = useWindowDimensions();
   const drag = useRef(new Animated.ValueXY()).current;
   const [revealed, setRevealed] = useState(false);
-  const cardWidth = width - 40;
+  const { s: uiScale, sz } = useScale();
+  // Tablets: as wide as the (capped) Continue button under it.
+  const cardWidth =
+    uiScale > 1 ? Math.min(width - 40, sz(TABLET_BUTTON_MAX_WIDTH)) : width - 40;
   const cardHeight = Math.min(height * 0.42, 340);
+  /** The question card's real size: the cover matches it exactly. */
+  const [cardSize, setCardSize] = useState<{ w: number; h: number } | null>(null);
 
   const coverBack = () =>
     Animated.spring(drag, {
@@ -86,6 +92,10 @@ export default function CamQuestionRevealPhase({
       <View style={styles.center}>
         <View
           style={[styles.card, { width: cardWidth, minHeight: cardHeight }]}
+          onLayout={(e) => {
+            const { width: w, height: h } = e.nativeEvent.layout;
+            if (!cardSize || cardSize.w !== w || cardSize.h !== h) setCardSize({ w, h });
+          }}
         >
           <CamText
             variant="question"
@@ -106,8 +116,9 @@ export default function CamQuestionRevealPhase({
           style={[
             styles.cover,
             {
-              width: cardWidth,
-              height: cardHeight,
+              // Exactly the card under it, so the question is fully covered.
+              width: cardSize?.w ?? cardWidth,
+              height: cardSize?.h ?? cardHeight,
               transform: [
                 ...drag.getTranslateTransform(),
                 {

@@ -21,6 +21,7 @@ import CustomButton from "../common/CustomButton";
 import { backgrounds } from "../../../assets/backgrounds";
 import type { ScrollViewInstance } from "react-native";
 import { createScaledStyles, getScaleOnce, scaleOnce, useScale } from "../../utils/scale";
+import { MODAL_ORIENTATIONS } from "../../constants/modalOrientations";
 
 // Placeholder: the live, rotation-aware cap is computed in the component (usePanelMaxH).
 const PANEL_MAX_H = 860;
@@ -49,6 +50,8 @@ type Props = {
   translationKeyEmpty: string;
   /** Darker theme (dead chat). */
   dark?: boolean;
+  /** Dev lab only: start with the panel open. */
+  initialExpanded?: boolean;
 };
 
 /**
@@ -61,6 +64,7 @@ export default function FloatingChatDock({
   translationKeyPlaceholder,
   translationKeyEmpty,
   dark = false,
+  initialExpanded = false,
 }: Props) {
   const panelMaxH = usePanelMaxH();
   const { t } = useTranslation();
@@ -68,7 +72,7 @@ export default function FloatingChatDock({
   const open = useRef(new Animated.Value(0)).current;
   const scrollRef = useRef<ScrollViewInstance | null>(null);
   const [draft, setDraft] = useState("");
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(initialExpanded);
   const [unreadCount, setUnreadCount] = useState(0);
   const fabPulse = useRef(new Animated.Value(0)).current;
   const fabFloat = useRef(new Animated.Value(0)).current;
@@ -244,6 +248,7 @@ export default function FloatingChatDock({
 
       {expanded && (
         <Modal
+supportedOrientations={MODAL_ORIENTATIONS}
           visible
           transparent
           animationType="none"

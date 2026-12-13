@@ -53,13 +53,17 @@ const VoteScreen = () => {
   const { sz } = useScale();
   const isTablet = Math.min(windowWidth, windowHeight) >= 768;
   const isLandscapeTablet = isTablet && windowWidth > windowHeight;
+  /** Visible height of the page scroll (landscape: the split gets exactly this). */
+  const [scrollViewH, setScrollViewH] = useState(0);
   // Landscape tablets: plate left, vote grid right (3 columns in the half-width
   // pane). Portrait tablets stack like phones with a wide column.
-  const numCols = isTablet ? 3 : 2;
+  // Same grid as the Question screen pick: 3 per row on a portrait iPad,
+  // 2 (and bigger) on a landscape one.
+  const numCols = isTablet && !isLandscapeTablet ? 3 : 2;
   const splitW = windowWidth * 0.92 - sz(24);
   const paneW = isLandscapeTablet ? (splitW * 1.1) / 2.1 : 0;
   const tabletAvatar = isLandscapeTablet
-    ? Math.min(sz(164), (paneW / numCols) * 0.9)
+    ? Math.min(sz(230), (paneW / numCols) * 0.82)
     : undefined;
 
   const players = useGameStore((s) => s.players);
@@ -236,11 +240,17 @@ const VoteScreen = () => {
       >
         <View style={{ flex: 1 }}>
           <ScrollView
+            // Landscape iPad: the question stays put on the left, only the
+            // players grid on the right scrolls.
+            scrollEnabled={!isLandscapeTablet}
+            onLayout={(e) => setScrollViewH(e.nativeEvent.layout.height)}
             contentContainerStyle={{
-              paddingTop: scaleOnce(96),
+              paddingTop: isLandscapeTablet ? 0 : scaleOnce(96),
               // Tablets: the confirm bar floats over a fixed reserved space,
               // so picking a vote never pushes the content up.
-              paddingBottom: isTablet
+              paddingBottom: isLandscapeTablet
+                ? 0
+                : isTablet
                 ? sz(150) + insets.bottom
                 : selectedVoteId
                   ? 140
@@ -250,8 +260,22 @@ const VoteScreen = () => {
               alignItems: "center",
             }}
           >
-            <View style={[{ width: "100%" }, isTablet && { maxWidth: isLandscapeTablet ? windowWidth * 0.92 : sz(600) }]}>
+            <View
+              style={[
+                { width: "100%" },
+                isTablet && { maxWidth: isLandscapeTablet ? windowWidth * 0.92 : sz(600) },
+                // A definite height: the grid scrolls inside the right pane and
+                // the question centres on the screen.
+                isLandscapeTablet && { height: scrollViewH || windowHeight },
+              ]}
+            >
             <TabletSplit
+              scrollRight={isLandscapeTablet}
+              rightContentStyle={
+                isLandscapeTablet
+                  ? { paddingTop: scaleOnce(96), paddingBottom: sz(150) + insets.bottom }
+                  : undefined
+              }
               left={
             <>
             {/* QUESTION WINDOW */}
@@ -336,6 +360,9 @@ const VoteScreen = () => {
                             style={[
                               styles.avatarWrapper,
                               isSelected && styles.avatarWrapperSelected,
+                              isSelected && tabletAvatar
+                                ? { borderRadius: tabletAvatar / 2 + 2 }
+                                : null,
                             ]}
                           >
                             {isSelected && (
@@ -343,7 +370,10 @@ const VoteScreen = () => {
                                 colors={["#ff2d2d", "#7f0000"]}
                                 start={{ x: 0, y: 0 }}
                                 end={{ x: 1, y: 1 }}
-                                style={[StyleSheet.absoluteFill, { borderRadius: scaleOnce(83) }]}
+                                style={[
+                                  StyleSheet.absoluteFill,
+                                  { borderRadius: tabletAvatar ? tabletAvatar / 2 + 2 : scaleOnce(83) },
+                                ]}
                               />
                             )}
                             {character?.profileImage && (
@@ -363,8 +393,8 @@ const VoteScreen = () => {
 
                         <CustomButton
                           title={player.name}
-                          btnSize="xs"
-                          fontSize="sm"
+                          btnSize={isLandscapeTablet ? "sm" : "xs"}
+                          fontSize={isLandscapeTablet ? "md" : "sm"}
                           glow
                           fullWidth
                           buttonClassName="-mt-4"

@@ -49,6 +49,7 @@ const WIN_SLOW_FACTOR = 2;
 import { HEART_EMPTY_URI, HEART_FULL_URI } from "../../constants/heartImages";
 import type { ScrollViewInstance } from "react-native";
 import { createScaledStyles, useScale, scaleOnce } from "../../utils/scale";
+import { countVotesForImpostor, isImpostorCaught } from "../../game/roundOutcome";
 
 const MINUS_ONE_LIVE_URI =
   "https://pub-ec31b9c7bbbc404ebb58e9011a72c729.r2.dev/images/gallery/b358fa09-3908-4736-9bd5-18a01c7b0e2a--1live.webp";
@@ -107,20 +108,7 @@ function getRoundOutcome(
     };
   }
 
-  const votedWinner = Object.entries(votes).reduce(
-    (acc, [voterId, targetId]) => {
-      if (voterId === oddOneId) return acc;
-      acc[targetId] = (acc[targetId] || 0) + 1;
-      return acc;
-    },
-    {} as Record<string, number>
-  );
-
-  const maxVotes = Math.max(0, ...Object.values(votedWinner));
-  const topTargets = Object.entries(votedWinner)
-    .filter(([, v]) => v === maxVotes && maxVotes > 0)
-    .map(([id]) => id);
-  const impostorLost = topTargets.length === 1 && topTargets[0] === oddOneId;
+  const impostorLost = isImpostorCaught(votes, oddOneId, players.length);
 
   const losingIds = impostorLost
     ? [oddOneId]
@@ -482,9 +470,7 @@ const LivesRevealScreen = () => {
   const winnerRevealVariant = useMemo(() => {
     if (!oddOneId) return "NORMAL" as const;
     const totalEligibleVoters = players.length > 0 ? players.length - 1 : 0;
-    const votesForImpostor = Object.entries(votes).filter(
-      ([voterId, targetId]) => voterId !== oddOneId && targetId === oddOneId
-    ).length;
+    const votesForImpostor = countVotesForImpostor(votes, oddOneId);
     const impostorWonThisRound = !impostorLost;
     return getRevealVariant(
       votesForImpostor,
@@ -1868,17 +1854,35 @@ const LivesRevealScreen = () => {
 
                             {/* Over the hero picture, which it overlaps. */}
                             <View style={styles.gridNameWrap}>
-                              <CustomButton
-                                title={getDisplayName(p.id, p.name)}
-                                btnSize="xs"
-                                fontSize="sm"
-                                fullWidth
-                                backgroundImage={backgrounds.bg018}
-                                glow
-                                glowColor="rgba(255,204,0,1)"
-                                glowIntensity={8}
-                                shadowColor="#834400"
-                              />
+                              {landscapeTablet ? (
+                                // Landscape iPad: the same red name ribbon as the focused player on the left.
+                                <LinearGradient
+                                  colors={["#e02020", "#9b0f0f"]}
+                                  start={{ x: 0, y: 0 }}
+                                  end={{ x: 1, y: 1 }}
+                                  style={[styles.focusNameRibbon, styles.gridNameRibbon]}
+                                >
+                                  <CustomText
+                                    variant="p"
+                                    numberOfLines={1}
+                                    style={styles.focusNameRibbonText}
+                                  >
+                                    {getDisplayName(p.id, p.name)}
+                                  </CustomText>
+                                </LinearGradient>
+                              ) : (
+                                <CustomButton
+                                  title={getDisplayName(p.id, p.name)}
+                                  btnSize="xs"
+                                  fontSize="sm"
+                                  fullWidth
+                                  backgroundImage={backgrounds.bg018}
+                                  glow
+                                  glowColor="rgba(255,204,0,1)"
+                                  glowIntensity={8}
+                                  shadowColor="#834400"
+                                />
+                              )}
                             </View>
                           </Animated.View>
                         );
@@ -2061,13 +2065,9 @@ const LivesRevealScreen = () => {
     const gap = sz(12);
     const pad = sz(8);
     const byW = Math.max(sz(80), (rightSize.w - 2 * pad - gap) / 2 - 1);
-    // Every row of players fits the pane (no player cut off at the bottom).
-    const rows = Math.max(1, staggeredGridRows.length);
-    const byH =
-      rightSize.h > 0
-        ? (rightSize.h - 2 * pad - sz(14) * (rows - 1)) / rows - sz(80)
-        : byW;
-    const cardW = Math.floor(Math.max(sz(80), Math.min(byW, byH)));
+    // Two big players per row filling the pane width; the pane scrolls when
+    // they don't all fit (it used to shrink them to fit, too small to see).
+    const cardW = Math.floor(Math.max(sz(80), byW));
     const gridW = cardW * 2 + gap;
     return (
       <View
@@ -2783,6 +2783,7 @@ const styles = createScaledStyles({
     marginTop: -16,
     zIndex: 2,
   },
+  gridNameRibbon: { alignSelf: "center", minWidth: 0, width: "88%", paddingHorizontal: 12 },
   gridAvatarImageGray: {
     width: "100%",
     height: "100%",

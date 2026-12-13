@@ -99,7 +99,9 @@ const QuestionScreen = () => {
   const { sz } = useScale();
   const isTablet = Math.min(windowWidth, windowHeight) >= 768;
   // Landscape tablet: plate left, choices right; portrait stacks.
-  const numCols = isTablet ? 3 : 2;
+  // Pick grid: 3 per row on a portrait iPad, 2 (and bigger) on a landscape one.
+  const pickLandscape = isTablet && windowWidth > windowHeight;
+  const numCols = isTablet && !pickLandscape ? 3 : 2;
   const insets = useSafeAreaInsets();
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
@@ -434,9 +436,13 @@ const QuestionScreen = () => {
   const numberKbLeft = isLandscapeTablet && isNumber && !isRate && !isInput;
   const useSplit = isLandscapeTablet && !isInput && !kbSide;
   const rightTop = (n: number) => (useSplit ? 0 : scaleOnce(n));
+  /** Landscape iPad pick: the question stays put on the left, only the heroes scroll. */
+  const fixedLeft = useSplit && isPick;
+  /** Visible height of the question scroll (fixedLeft: the split gets exactly this). */
+  const [scrollViewH, setScrollViewH] = useState(0);
   const paneW = useSplit ? ((windowWidth * 0.92 - sz(24)) * 1.1) / 2.1 : 0;
   const tabletAvatar = useSplit
-    ? Math.min(sz(164), (paneW / numCols) * 0.9)
+    ? Math.min(sz(pickLandscape ? 230 : 164), (paneW / numCols) * 0.82)
     : undefined;
 
   const needsKeyboardLift = keyboardHeight > 0 && isInput;
@@ -486,6 +492,8 @@ const QuestionScreen = () => {
             <ScrollView
               ref={scrollRef}
               style={styles.questionScroll}
+              scrollEnabled={!fixedLeft}
+              onLayout={(e) => setScrollViewH(e.nativeEvent.layout.height)}
               nestedScrollEnabled
               waitFor={isRate ? [sliderGestureRef] : undefined}
               keyboardShouldPersistTaps="handled"
@@ -493,11 +501,12 @@ const QuestionScreen = () => {
               contentContainerStyle={{
                 // Landscape iPad: less top space so the question and the
                 // keyboard always fit the (short) height.
-                paddingTop: isLandscapeTablet ? sz(32) : scaleOnce(96),
+                paddingTop: fixedLeft ? 0 : isLandscapeTablet ? sz(32) : scaleOnce(96),
                 // Tablets (pick): the confirm bar floats over a fixed reserved
                 // space, so choosing an answer never pushes the content up.
-                paddingBottom:
-                  (isTablet && isPick
+                paddingBottom: fixedLeft
+                  ? 0
+                  : (isTablet && isPick
                     ? sz(150) + insets.bottom
                     : isNumber || isInput || isRate
                       ? 32
@@ -520,10 +529,19 @@ const QuestionScreen = () => {
                 alignSelf: "center",
                 width: "100%",
               },
+              // A definite height, so the right pane scrolls inside itself and
+              // the left pane centres on the screen, not on the whole grid.
+              fixedLeft && { height: scrollViewH || windowHeight },
             ]}
           >
             <TabletSplit
               enabled={useSplit}
+              scrollRight={fixedLeft}
+              rightContentStyle={
+                fixedLeft
+                  ? { paddingTop: sz(32), paddingBottom: sz(150) + insets.bottom }
+                  : undefined
+              }
               left={
             <>
             <View style={{ paddingHorizontal: sz(24) }}>
@@ -677,6 +695,9 @@ const QuestionScreen = () => {
                               style={[
                                 styles.avatarWrapper,
                                 isSelected && styles.avatarWrapperSelected,
+                                isSelected && tabletAvatar
+                                  ? { borderRadius: tabletAvatar / 2 + 2 }
+                                  : null,
                               ]}
                             >
                               {isSelected && (
@@ -684,7 +705,10 @@ const QuestionScreen = () => {
                                   colors={["#ff8800", "#ffc200", "#ffee58"]}
                                   start={{ x: 0, y: 0 }}
                                   end={{ x: 1, y: 1 }}
-                                  style={[StyleSheet.absoluteFill, { borderRadius: scaleOnce(83) }]}
+                                  style={[
+                                    StyleSheet.absoluteFill,
+                                    { borderRadius: tabletAvatar ? tabletAvatar / 2 + 2 : scaleOnce(83) },
+                                  ]}
                                 />
                               )}
                               {characterData?.profileImage && (
@@ -703,8 +727,8 @@ const QuestionScreen = () => {
                           </Pressable>
                           <CustomButton
                             title={player.name}
-                            btnSize="xs"
-                            fontSize="sm"
+                            btnSize={pickLandscape ? "sm" : "xs"}
+                            fontSize={pickLandscape ? "md" : "sm"}
                             glow
                             fullWidth
                             buttonClassName="-mt-4"

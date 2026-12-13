@@ -34,6 +34,8 @@ export type Settings = {
    * "results" for the shared results moment.
    */
   guideSkippedBy?: string[];
+  /** The online "play on a video call" tip was shown (done or skipped) on this device. */
+  videoCallTipSeen?: boolean;
 };
 
 const DEFAULT_AVATAR_ID = "silent_vanessa" as AvatarId;
@@ -169,6 +171,7 @@ const DEFAULT_SETTINGS: Settings = {
   guideSeen: [],
   guideSkipped: false,
   guideSkippedBy: [],
+  videoCallTipSeen: false,
 };
 
 export const useAuthStore = create<AuthStore>()(

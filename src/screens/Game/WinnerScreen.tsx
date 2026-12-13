@@ -44,6 +44,7 @@ import { useAuthStore } from "../../store/useUserStore";
 import { useHeroesStore } from "../../store/useHeroesStore";
 import { usePreventBack } from "../../hooks/usePreventBack";
 import { fetchRandomFunFact } from "../../api/questions";
+import FunFactRating from "../../components/game/FunFactRating";
 import { trackGameFinished } from "../../api/analytics";
 import { trackRunStarted } from "../../analytics/trackRunStarted";
 import {
@@ -137,6 +138,7 @@ export default function WinnerScreen() {
   const [confettiKey, setConfettiKey] = useState(0);
   const [winnerStageIndex, setWinnerStageIndex] = useState(0);
   const [funFactText, setFunFactText] = useState(DEFAULT_FUN_FACT);
+  const [funFactId, setFunFactId] = useState<string | null>(null);
   const [hideAnimTitle, setHideAnimTitle] = useState(false);
 
   const screenOpacity = useRef(new Animated.Value(0)).current;
@@ -165,6 +167,7 @@ export default function WinnerScreen() {
   const congratsShake = useRef(new Animated.Value(0)).current;
 
   const stageFunFactsRef = useRef<Record<string, string>>({});
+  const stageFunFactIdsRef = useRef<Record<string, string>>({});
   const hasTwoWinnersRef = useRef(false);
   const winnerFactDismissRecvRef = useRef(0);
 
@@ -336,6 +339,7 @@ export default function WinnerScreen() {
 
   useEffect(() => {
     stageFunFactsRef.current = {};
+    stageFunFactIdsRef.current = {};
   }, [i18n.language]);
 
   useEffect(() => {
@@ -358,7 +362,10 @@ export default function WinnerScreen() {
     const loadFunFact = async () => {
       const cached = stageFunFactsRef.current[cacheKey];
       if (cached) {
-        if (!cancelled) setFunFactText(cached);
+        if (!cancelled) {
+          setFunFactText(cached);
+          setFunFactId(stageFunFactIdsRef.current[cacheKey] ?? null);
+        }
         return;
       }
 
@@ -371,6 +378,7 @@ export default function WinnerScreen() {
         const attempts =
           excludedFirstWinnerFact && excludedFirstWinnerFact.trim() ? 8 : 1;
         let pickedText: string | null = null;
+        let pickedId: string | null = null;
 
         for (let i = 0; i < attempts; i += 1) {
           const seedBase = winnerPlayer?.id
@@ -385,13 +393,20 @@ export default function WinnerScreen() {
             continue;
           }
           pickedText = text;
+          pickedId = fact?.id ?? null;
           break;
         }
 
         const safeText =
           pickedText || pickFallbackDifferent(excludedFirstWinnerFact);
         stageFunFactsRef.current[cacheKey] = safeText;
-        if (!cancelled) setFunFactText(safeText);
+        if (pickedText && pickedId) {
+          stageFunFactIdsRef.current[cacheKey] = pickedId;
+        }
+        if (!cancelled) {
+          setFunFactText(safeText);
+          setFunFactId(pickedText ? pickedId : null);
+        }
       } catch {
         const safeText = pickFallbackDifferent(excludedFirstWinnerFact);
         stageFunFactsRef.current[cacheKey] = safeText;
@@ -400,6 +415,7 @@ export default function WinnerScreen() {
     };
 
     setFunFactText(pickFallbackDifferent());
+    setFunFactId(null);
     void loadFunFact();
 
     return () => {
@@ -1423,6 +1439,7 @@ export default function WinnerScreen() {
                       >
                         {t("winner_fun_fact_title")}
                       </CustomText>
+                      {funFactId ? <FunFactRating funFactId={funFactId} /> : null}
                     </Animated.View>
                   </ImageBackground>
                 </Animated.View>

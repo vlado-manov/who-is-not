@@ -12,6 +12,7 @@ import AppImage from "../../components/AppImage";
 import CustomText from "../../components/common/CustomText";
 import { useHeroesStore } from "../../store/useHeroesStore";
 import type { ICharacter } from "../../types/character";
+import { MODAL_ORIENTATIONS } from "../../constants/modalOrientations";
 
 type Props = {
   visible: boolean;
@@ -128,6 +129,7 @@ export default function DevHeroPickerModal({
 
   return (
     <Modal
+supportedOrientations={MODAL_ORIENTATIONS}
       visible={visible}
       transparent
       animationType="fade"

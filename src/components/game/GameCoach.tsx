@@ -126,6 +126,8 @@ export default function GameCoach({ steps, doneLabel, onDone, onSkip, blurTarget
   const move = useRef(new Animated.Value(1)).current;
   const textIn = useRef(new Animated.Value(0)).current;
   const fade = useRef(new Animated.Value(0)).current;
+  /** Measured height of the text card (0 until the first layout). */
+  const [cardH, setCardH] = useState(0);
 
   useEffect(() => {
     Animated.timing(fade, { toValue: 1, duration: 260, useNativeDriver: true }).start();
@@ -194,13 +196,45 @@ export default function GameCoach({ steps, doneLabel, onDone, onSkip, blurTarget
     onSkip?.();
   };
 
-  // Text under the light when the light is high on the screen, above it otherwise.
-  const below = hole ? hole.y + hole.h / 2 < H * 0.5 : true;
-  const textPos = !hole
-    ? { top: H * 0.38 }
-    : below
-      ? { top: Math.min(hole.y + hole.h + PAD + 20, H - insets.bottom - 220) }
-      : { bottom: Math.max(H - hole.y + PAD + 20, insets.bottom + scaleOnce(24)) };
+  // Where the text card goes: under the light if it fits there, above it if
+  // that fits, beside it on a wide (landscape iPad) screen, else centred
+  // vertically on the screen over the light. Uses the card's measured height, so the bigger
+  // tablet text never runs off the screen.
+  const EDGE = scaleOnce(16);
+  const GAP = PAD + 20;
+  const estH = cardH || scaleOnce(220);
+  const topLimit = insets.top + EDGE;
+  const bottomLimit = H - insets.bottom - EDGE;
+  const clampTop = (y: number) => Math.max(topLimit, Math.min(y, bottomLimit - estH));
+  const sideW = Math.min(scaleOnce(420), W * 0.4);
+  let below = true;
+  let textPos: Record<string, number> = {};
+  if (!hole) {
+    textPos = { top: clampTop(H * 0.38) };
+  } else {
+    const belowTop = hole.y + hole.h + GAP;
+    const aboveBottom = hole.y - GAP;
+    const fitsBelow = belowTop + estH <= bottomLimit;
+    const fitsAbove = aboveBottom - estH >= topLimit;
+    const preferBelow = hole.y + hole.h / 2 < H * 0.5;
+    const leftRoom = hole.x - GAP;
+    const rightRoom = W - (hole.x + hole.w) - GAP;
+    if ((preferBelow && fitsBelow) || (!fitsAbove && fitsBelow)) {
+      textPos = { top: belowTop };
+    } else if (fitsAbove) {
+      below = false;
+      textPos = { top: aboveBottom - estH };
+    } else if (Math.max(leftRoom, rightRoom) >= sideW) {
+      // Beside the light, vertically centred on it.
+      const top = clampTop(hole.y + hole.h / 2 - estH / 2);
+      textPos =
+        rightRoom >= leftRoom
+          ? { top, left: hole.x + hole.w + GAP, right: EDGE }
+          : { top, left: EDGE, right: W - hole.x + GAP };
+    } else {
+      textPos = { top: clampTop(H / 2 - estH / 2) };
+    }
+  }
 
   const current = steps[step];
   if (!current) return null;
@@ -225,6 +259,10 @@ export default function GameCoach({ steps, doneLabel, onDone, onSkip, blurTarget
 
       <Animated.View
         pointerEvents="box-none"
+        onLayout={(e) => {
+          const h = Math.round(e.nativeEvent.layout.height);
+          if (Math.abs(h - cardH) > 1) setCardH(h);
+        }}
         style={[
           styles.card,
           textPos,
@@ -276,6 +314,7 @@ const styles = createScaledStyles({
   card: { position: "absolute", left: 24, right: 24, gap: 8 },
   counter: { fontSize: 13, lineHeight: 16, letterSpacing: 1 },
   body: { opacity: 0.85 },
-  actions: { flexDirection: "row", alignItems: "center", gap: 20, marginTop: 8 },
-  skip: { opacity: 0.75 },
+  // Button first, "Skip" right under it (never beside it, over the lit area).
+  actions: { alignItems: "flex-start", gap: 12, marginTop: 8 },
+  skip: { opacity: 0.75, paddingVertical: 4 },
 });

@@ -19,6 +19,8 @@ import { backgrounds } from "../../assets/backgrounds";
 import { useTranslation } from "react-i18next";
 import i18n, { normalizeLanguage } from "../i18n";
 import AudioManager from "../utils/audioManager";
+import VideoCallTip from "../components/game/VideoCallTip";
+import { useVideoCallTip } from "../game/useVideoCallTip";
 import { CreateGameStackParamList } from "../navigation/types";
 import { getMultiplayerRoomMetadata, leaveMultiplayerRoom } from "../api/multiplayer";
 import { PLAYER_LIMITS } from "../game/playerLimits";
@@ -54,6 +56,7 @@ import { MaterialCommunityIcons, Feather } from "@expo/vector-icons";
 import { game_images } from "../../assets/images";
 import { useAuthStore } from "../store/useUserStore";
 import { createScaledStyles, useScale, scaleOnce } from "../utils/scale";
+import { exitDevPreview, isDevPreviewSession } from "../dev/devOnlinePreview";
 
 type Nav = StackNavigationProp<CreateGameStackParamList, "OnlineJoin">;
 
@@ -89,10 +92,13 @@ export default function OnlineJoinScreen() {
     (s) => s.setOnlineSessionLanguage,
   );
 
-  const [conn, setConn] = useState<ConnState>("idle");
-  const [participantCount, setParticipantCount] = useState(0);
+  // Lab preview (seeded dev_ session): no relay, no room API.
+  const devPreview = useMemo(() => isDevPreviewSession(), []);
+  const [conn, setConn] = useState<ConnState>(devPreview ? "open" : "idle");
+  const videoTip = useVideoCallTip(conn === "open" || devPreview);
+  const [participantCount, setParticipantCount] = useState(devPreview ? 4 : 0);
   /** Places in the room; an older host sends none (shown as before). */
-  const [capacity, setCapacity] = useState<number | null>(null);
+  const [capacity, setCapacity] = useState<number | null>(devPreview ? 6 : null);
   const [showRoomEndedModal, setShowRoomEndedModal] = useState(false);
   const [showLeaveGuestModal, setShowLeaveGuestModal] = useState(false);
   const [copyToastVisible, setCopyToastVisible] = useState(false);
@@ -159,7 +165,7 @@ export default function OnlineJoinScreen() {
   }, [joinCode, wsToken, isHost, navigation]);
 
   useEffect(() => {
-    if (!wsToken) return;
+    if (!wsToken || devPreview) return;
     connectMultiplayerRelay(wsToken);
     const unsubConn = subscribeMultiplayerConnection((state) => {
       if (state === "open") setConn("open");
@@ -210,7 +216,7 @@ export default function OnlineJoinScreen() {
   ]);
 
   useEffect(() => {
-    if (!joinCode) return;
+    if (!joinCode || devPreview) return;
     const tick = () => {
       void getMultiplayerRoomMetadata(joinCode)
         .then((m) => {
@@ -305,8 +311,12 @@ export default function OnlineJoinScreen() {
           : t("online_ws_disconnected");
 
   const onBackPress = useCallback(() => {
+    if (devPreview) {
+      exitDevPreview(navigation);
+      return;
+    }
     setShowLeaveGuestModal(true);
-  }, []);
+  }, [devPreview, navigation]);
 
   const confirmLeaveGuest = useCallback(() => {
     setShowLeaveGuestModal(false);
@@ -375,6 +385,8 @@ export default function OnlineJoinScreen() {
               <View style={styles.sheet}>
                 <SheetTopRow
                   helpMode="online"
+                  onInfo={videoTip.reopen}
+                  infoLabel={t("vct_info_label")}
                   onBack={onBackPress}
                   backLabel={t("back_btn")}
                   title={t("online_room_code_label")}
@@ -677,6 +689,7 @@ export default function OnlineJoinScreen() {
           ) : null}
         </SafeAreaView>
       </UiStyleProvider>
+      {videoTip.visible && <VideoCallTip onClose={videoTip.close} />}
     </FullBleedStack>
   );
 }

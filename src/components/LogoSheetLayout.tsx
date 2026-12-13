@@ -11,6 +11,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import type { StackNavigationProp } from "@react-navigation/stack";
 import { useTranslation } from "react-i18next";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { backgrounds } from "../../assets/backgrounds";
 import { game_images } from "../../assets/images";
@@ -95,11 +96,16 @@ export function SheetTopRow({
   settingsLabel,
   helpMode,
   title,
+  onInfo,
+  infoLabel,
 }: Pick<
   Props,
   "onBack" | "backLabel" | "onSettings" | "settingsLabel" | "helpMode"
 > & {
   title?: string;
+  /** Optional extra info button (e.g. the video-call tip), left of the "?". */
+  onInfo?: () => void;
+  infoLabel?: string;
 }) {
   const { t } = useTranslation();
   const styles = useScaledStyles(baseStyles);
@@ -117,6 +123,7 @@ export function SheetTopRow({
         <SheetButton icon="chevron-back" label={backLabel} onPress={onBack} />
         {/* Mirrors the two buttons on the right, so the title stays centred. */}
         {onSettings ? <View style={styles.sheetButtonSlot} /> : null}
+        {onInfo ? <View style={styles.sheetButtonSlot} /> : null}
       </View>
       <View style={styles.sheetTitle}>
         {!!title && (
@@ -126,6 +133,13 @@ export function SheetTopRow({
         )}
       </View>
       <View style={styles.sheetSide}>
+        {onInfo ? (
+          <SheetButton
+            icon="videocam-outline"
+            label={infoLabel ?? ""}
+            onPress={onInfo}
+          />
+        ) : null}
         <SheetButton
           icon="help"
           label={t("menu_htp_btn")}
@@ -164,6 +178,7 @@ export default function LogoSheetLayout({
   const styles = useScaledStyles(baseStyles);
   const isTablet = Math.min(width, height) >= 768;
   const isLandscape = isTablet && width > height;
+  const insets = useSafeAreaInsets();
   const { logo, storeIconOverlay, logoBlockMarginTop, horizontalPadding } =
     useResponsive();
   const soundEnabled = useAuthStore((s) => s.settings.soundEnabled);
@@ -208,6 +223,9 @@ export default function LogoSheetLayout({
     >
       <ScrollView
         style={styles.fill}
+        // Landscape iPad: the page is exactly one screen tall; the sheet
+        // scrolls inside itself instead.
+        scrollEnabled={!isLandscape}
         contentContainerStyle={[styles.scroll, isTablet && styles.scrollTablet]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -217,6 +235,7 @@ export default function LogoSheetLayout({
             styles.column,
             isTablet && styles.columnTablet,
             isLandscape && styles.columnLandscape,
+            isLandscape && { height },
           ]}
         >
           <View
@@ -240,7 +259,14 @@ export default function LogoSheetLayout({
               onPress={toggleSound}
             />
           </View>
-          <View style={[styles.sheet, isLandscape && styles.sheetLandscape]}>
+          <View
+            style={[
+              styles.sheet,
+              isTablet && styles.sheetTablet,
+              isLandscape && styles.sheetLandscape,
+              isLandscape && { paddingTop: insets.top },
+            ]}
+          >
             <SheetTopRow
               onBack={onBack}
               backLabel={backLabel}
@@ -248,7 +274,18 @@ export default function LogoSheetLayout({
               settingsLabel={settingsLabel}
               helpMode={helpMode}
             />
-            {children}
+            {isLandscape ? (
+              <ScrollView
+                style={styles.fill}
+                contentContainerStyle={{ paddingBottom: insets.bottom + sz(16) }}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+              >
+                {children}
+              </ScrollView>
+            ) : (
+              children
+            )}
           </View>
         </View>
       </ScrollView>
@@ -290,11 +327,17 @@ const baseStyles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
   },
+  // Landscape iPad: the sheet runs from the very top to the bottom edge.
   sheetLandscape: {
     flex: 1,
     flexGrow: 1,
-    marginTop: 48,
+    marginTop: 0,
     maxWidth: 640,
+  },
+  // Tablets: square corners.
+  sheetTablet: {
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
   },
   // White panel under the logo: rounded top corners, square at the bottom edge.
   sheet: {

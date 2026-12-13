@@ -11,6 +11,7 @@ import TermsScreen from "../screens/TermsScreen";
 import SupportScreen from "../screens/SupportScreen";
 import DevMultiplayerLabScreen from "../screens/dev/DevMultiplayerLabScreen";
 import DevButtonLabScreen from "../screens/dev/DevButtonLabScreen";
+import DevResultsPrototypeScreen from "../screens/dev/DevResultsPrototypeScreen";
 import DevLabGate from "../components/dev/DevLabGate";
 
 const GatedMultiplayerLab = () => (
@@ -21,6 +22,11 @@ const GatedMultiplayerLab = () => (
 const GatedButtonLab = () => (
   <DevLabGate>
     <DevButtonLabScreen />
+  </DevLabGate>
+);
+const GatedResultsPrototype = () => (
+  <DevLabGate>
+    <DevResultsPrototypeScreen />
   </DevLabGate>
 );
 import { Transitions } from "./transitions";
@@ -122,6 +128,11 @@ export default function OnboardingStackNavigator() {
       <Stack.Screen
         name="DevButtonLab"
         component={GatedButtonLab}
+        options={{ cardStyleInterpolator: Transitions.slideFromTop }}
+      />
+      <Stack.Screen
+        name="DevResultsPrototype"
+        component={GatedResultsPrototype}
         options={{ cardStyleInterpolator: Transitions.slideFromTop }}
       />
     </Stack.Navigator>

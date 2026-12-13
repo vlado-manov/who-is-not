@@ -4,6 +4,7 @@ import { Animated, Modal, Pressable, StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 
 import CustomText from "./CustomText";
+import { MODAL_ORIENTATIONS } from "../../constants/modalOrientations";
 
 type Props = {
   visible: boolean;
@@ -55,6 +56,7 @@ export default function PurpleConfirmModal({
 
   return (
     <Modal
+supportedOrientations={MODAL_ORIENTATIONS}
       visible={visible}
       transparent
       animationType="none"

@@ -31,13 +31,22 @@ export const isAppleSignInSupported = Platform.OS === "ios";
 
 let googleConfigured = false;
 
-function configureGoogle(): void {
-  if (googleConfigured) return;
+const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
+const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
+
+/** False when the client IDs are missing from the bundle (the native configure would reject). */
+function configureGoogle(): boolean {
+  if (googleConfigured) return true;
+  if (!GOOGLE_WEB_CLIENT_ID || (Platform.OS === "ios" && !GOOGLE_IOS_CLIENT_ID)) {
+    if (__DEV__) console.warn("[auth] EXPO_PUBLIC_GOOGLE_* client IDs are missing");
+    return false;
+  }
   GoogleSignin.configure({
-    webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
-    iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
+    webClientId: GOOGLE_WEB_CLIENT_ID,
+    iosClientId: GOOGLE_IOS_CLIENT_ID,
   });
   googleConfigured = true;
+  return true;
 }
 
 function toHex(bytes: Uint8Array): string {
@@ -90,7 +99,7 @@ export async function signInWithApple(): Promise<SocialSignInResult> {
 }
 
 export async function signInWithGoogle(): Promise<SocialSignInResult> {
-  configureGoogle();
+  if (!configureGoogle()) throw new Error("Google Sign-In is not configured");
   if (Platform.OS === "android") {
     await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
   }
@@ -122,8 +131,8 @@ export async function getAppleAuthorizationCode(): Promise<string | null> {
 
 /** Forgets the Google account on the device so the next sign-in shows the chooser. */
 export async function signOutProviders(): Promise<void> {
+  if (!configureGoogle()) return;
   try {
-    configureGoogle();
     await GoogleSignin.signOut();
   } catch {
     // Not signed in with Google on this device.

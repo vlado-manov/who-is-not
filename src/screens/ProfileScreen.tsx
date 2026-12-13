@@ -484,22 +484,6 @@ const ProfileScreen = () => {
                 visible={reviewVisible}
                 onClose={() => setReviewVisible(false)}
               />
-                {authStatus !== "guest" && (
-                  <View style={footerStyles.logoutWrap}>
-                    <CustomButton
-                      title={t("logout")}
-                      backgroundImage={backgrounds.bg015}
-                      glow
-                      glowColor="rgba(255,50,50,0.6)"
-                      glowIntensity={14}
-                      shadowColor="#1a0000"
-                      borderColor="rgba(255,60,60,0.9)"
-                      borderWidth={2}
-                      fullWidth
-                      onPress={signOut}
-                    />
-                  </View>
-                )}
                 {isDeveloperUser && (
                   <TouchableOpacity
                     hitSlop={8}
@@ -552,6 +536,23 @@ const ProfileScreen = () => {
                   </CustomText>
                 </TouchableOpacity>
               </View>
+              {/* Logout is always the last thing on the screen. */}
+              {authStatus !== "guest" && (
+                <View style={footerStyles.logoutWrap}>
+                  <CustomButton
+                    title={t("logout")}
+                    backgroundImage={backgrounds.bg015}
+                    glow
+                    glowColor="rgba(255,50,50,0.6)"
+                    glowIntensity={14}
+                    shadowColor="#1a0000"
+                    borderColor="rgba(255,60,60,0.9)"
+                    borderWidth={2}
+                    fullWidth
+                    onPress={signOut}
+                  />
+                </View>
+              )}
             </View>
     </>
   );

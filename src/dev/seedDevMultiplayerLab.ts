@@ -7,6 +7,7 @@ import { useGameStore } from "../store/useGameStore";
 import { useHeroesStore } from "../store/useHeroesStore";
 import type { GameSettings } from "../store/useGameStore";
 import type { IQuestion, QuestionTypeApi } from "../types/question";
+import { DEV_PREVIEW_ROOM_CODE } from "./devOnlinePreview";
 
 export const DEV_IDS = {
   local: "dev-local",
@@ -959,5 +960,63 @@ export function seedQuestionScreenWithTexts(
           : q,
     ),
     ...(asImpostor ? { oddOneId: DEV_IDS.local } : {}),
+  });
+}
+
+/* ── Online / multiplayer previews (offline: no relay, no room API) ───────── */
+
+/** Five fake players, the first one is you. */
+function onlinePreviewPlayers(isHost: boolean) {
+  const heroes = useHeroesStore.getState().heroes;
+  const fallback = resolveVanessaId();
+  const ids = Array.from({ length: 5 }, (_, i) => heroes[i]?.id ?? fallback);
+  return playersFromHeroes(ids).map((p, i) => ({
+    ...p,
+    isHost: i === 0 ? isHost : i === 1 ? !isHost : false,
+  }));
+}
+
+function seedOnlinePreviewBase(isHost: boolean) {
+  const store = useGameStore.getState();
+  store.reset();
+  store.set({
+    mode: "ONLINE",
+    gameId: `dev_${Date.now()}`,
+    roomCode: DEV_PREVIEW_ROOM_CODE,
+    onlineRoomId: "dev-room",
+    onlinePlayerId: DEV_IDS.local,
+    onlineIsHost: isHost,
+    onlineHostSecret: isHost ? "dev" : null,
+    onlineWsToken: "dev",
+    phase: "lobby",
+    gameSettings: defaultSettings(),
+  });
+}
+
+/** OnlineHost screen: room created, code shown, 4 players joined. */
+export function seedOnlineHostPreview() {
+  seedOnlinePreviewBase(true);
+}
+
+/** OnlineJoin screen: the guest waiting room (waiting for the host). */
+export function seedOnlineGuestPreview() {
+  seedOnlinePreviewBase(false);
+}
+
+/** Results in ONLINE mode (no chat: the discussion happens on a video call). */
+export function seedOnlineResults() {
+  const heroes = useHeroesStore.getState().heroes;
+  const fallback = resolveVanessaId();
+  const ids = Array.from({ length: 5 }, (_, i) => heroes[i]?.id ?? fallback);
+  seedResultsScreenWithHeroes("pick", ids);
+  useGameStore.getState().set({
+    mode: "ONLINE",
+    roomCode: DEV_PREVIEW_ROOM_CODE,
+    onlineRoomId: "dev-room",
+    onlinePlayerId: DEV_IDS.local,
+    onlineIsHost: true,
+    onlineWsToken: "dev",
+    // Long enough that the discussion never ends (and never asks the relay) mid-check.
+    gameSettings: { ...defaultSettings(), discussionSeconds: 3600 },
   });
 }

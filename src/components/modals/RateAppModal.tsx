@@ -25,6 +25,7 @@ import AudioManager from "../../utils/audioManager";
 import AppImage from "../AppImage";
 import CamText from "../cam/CamText";
 import { TIKTOK_ACCENT, TIKTOK_ON_ACCENT } from "../../constants/tiktokTheme";
+import { MODAL_ORIENTATIONS } from "../../constants/modalOrientations";
 
 const STORE_URL_IOS = "itms-apps://itunes.apple.com/app/id6841547539";
 const STORE_URL_ANDROID = "market://details?id=com.webtzar.whoisnot";
@@ -192,7 +193,7 @@ export default function RateAppModal({ visible, onClose }: Props) {
         : t("review_thanks_title");
 
   return (
-    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
+    <Modal supportedOrientations={MODAL_ORIENTATIONS} visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
       <BlurView intensity={22} tint="dark" style={StyleSheet.absoluteFill} />
       <Pressable
         accessibilityRole="button"

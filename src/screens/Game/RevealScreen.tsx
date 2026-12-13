@@ -38,6 +38,7 @@ import {
 import AudioManager from "../../utils/audioManager";
 import RevealAmbienceOverlay from "../../components/game/RevealAmbienceOverlay";
 import { createScaledStyles, useScale } from "../../utils/scale";
+import { countVotesForImpostor, isImpostorCaught } from "../../game/roundOutcome";
 
 type Nav = StackNavigationProp<GameStackParamList, "Reveal">;
 const TOP_TITLE_MARGIN_TOP = 40;
@@ -53,9 +54,9 @@ const RevealScreen = () => {
   const { sz } = useScale();
   const isTablet = Math.min(windowWidth, windowHeight) >= 768;
   const isLandscapeTablet = isTablet && windowWidth > windowHeight;
-  /** Landscape iPad: title, question and button in the left half, the hero in the right half. */
-  const leftHalf = isLandscapeTablet
-    ? ({ width: "50%", alignSelf: "flex-start" } as const)
+  /** Landscape iPad: the hero in the left half; title, question and button in the right half. */
+  const textHalf = isLandscapeTablet
+    ? ({ width: "50%", alignSelf: "flex-end" } as const)
     : null;
   const animatedTitleScale = useRef(new Animated.Value(50)).current;
   const animatedTitleTranslateY = useRef(new Animated.Value(0)).current;
@@ -563,33 +564,15 @@ const RevealScreen = () => {
     });
   }, [imposterQuestion?.text, impostorNameSubstitute, questionNameTarget, t]);
 
-  const { topTargets, maxVotes } = useMemo(() => {
-    const tally: Record<string, number> = {};
-    Object.values(votes).forEach((targetId) => {
-      tally[targetId] = (tally[targetId] || 0) + 1;
-    });
 
-    const max = Math.max(0, ...Object.values(tally));
-    const top = Object.entries(tally)
-      .filter(([, v]) => v === max && max > 0)
-      .map(([id]) => players.find((p) => p.id === id))
-      .filter(Boolean) as Player[];
-
-    return { topTargets: top, maxVotes: max };
-  }, [votes, players]);
-
-  const votedWinner =
-    maxVotes > 0 && topTargets.length === 1 ? topTargets[0] : null;
-
-  const impostorLost =
-    votedWinner && imposter && votedWinner.id === imposter.id;
+  // The impostor is caught only with more than half of the other players'
+  // votes (see game/roundOutcome) — the same rule the lives use.
+  const impostorLost = isImpostorCaught(votes, imposter?.id ?? oddOneId, players.length);
 
   // Total *eligible* voters = all players except the impostor.
   // This makes "COOKED" mean everyone (all non-impostors) voted for the impostor.
   const totalEligibleVoters = players.length > 0 ? players.length - 1 : 0;
-  const votesForImpostor = Object.values(votes).filter(
-    (targetId) => targetId === oddOneId
-  ).length;
+  const votesForImpostor = oddOneId ? countVotesForImpostor(votes, oddOneId) : 0;
   const impostorWon = !impostorLost;
 
   useFocusEffect(
@@ -796,7 +779,7 @@ const RevealScreen = () => {
         <Animated.View
           style={[
             styles.topTitleWrap,
-            leftHalf,
+            textHalf,
             {
               zIndex: 10,
               opacity: titleOpacity,
@@ -830,8 +813,8 @@ const RevealScreen = () => {
             position: "absolute",
             zIndex: 996,
             top: TOP_TITLE_MARGIN_TOP,
-            left: 0,
-            right: isLandscapeTablet ? "50%" : 0,
+            left: isLandscapeTablet ? "50%" : 0,
+            right: 0,
             height: TOP_TITLE_HEIGHT,
             alignItems: "center",
             justifyContent: "center",
@@ -859,8 +842,8 @@ const RevealScreen = () => {
             position: "absolute",
             zIndex: 996,
             top: TOP_TITLE_MARGIN_TOP,
-            left: 0,
-            right: isLandscapeTablet ? "50%" : 0,
+            left: isLandscapeTablet ? "50%" : 0,
+            right: 0,
             height: TOP_TITLE_HEIGHT,
             alignItems: "center",
             justifyContent: "center",
@@ -900,7 +883,7 @@ const RevealScreen = () => {
           <Animated.View
             style={[
               styles.topTitleWrap2,
-              isLandscapeTablet && { width: "50%" },
+              isLandscapeTablet && { left: "50%", width: "50%" },
               {
                 zIndex: 999,
                 transform: [
@@ -937,7 +920,7 @@ const RevealScreen = () => {
         <View
           style={[
             styles.characterWrap,
-            isLandscapeTablet && { left: "50%", width: "50%" },
+            isLandscapeTablet && { left: "0%", width: "50%" },
           ]}
         >
           {characterImageSource && (
@@ -950,7 +933,7 @@ const RevealScreen = () => {
         </View>
 
         {/* QUESTION FRAME */}
-        <View style={[styles.questionWrap, leftHalf]}>
+        <View style={[styles.questionWrap, textHalf]}>
           <View
             style={[
               { paddingHorizontal: sz(40), width: "100%" },

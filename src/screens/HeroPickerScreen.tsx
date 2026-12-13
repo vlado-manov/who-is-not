@@ -1371,7 +1371,13 @@ export default function HeroPickerScreen() {
                       style={{
                         width: "100%",
                         height: "100%",
-                        opacity: isNameInputFocused ? 0 : 1,
+                        // Landscape iPad: the stage goes once the name is set and
+                        // the hero's final quote shows.
+                        opacity:
+                          isNameInputFocused ||
+                          (isLandscapeHero && selected && quoteMode === "final")
+                            ? 0
+                            : 1,
                       }}
                     />
                   </View>
@@ -1629,6 +1635,12 @@ export default function HeroPickerScreen() {
                 translateY={bubbleTranslateY}
                 scale={bubbleScale}
                 styles={styles}
+                // Landscape iPad: the quote sits over the hero, on the right pane.
+                overlayStyle={
+                  isLandscapeHero
+                    ? { left: sz(32) + (windowWidth - sz(32)) / 2 }
+                    : undefined
+                }
               />
               {!selected && !isNaming && !onlineHeroClaimLoading && (
                 <>
