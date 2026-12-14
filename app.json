@@ -114,7 +114,8 @@
           "iosUrlScheme": "com.googleusercontent.apps.193352044983-a15n4eogtfr29t1h9gtair8hfdcdlqrd"
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "./plugins/withLowMemoryGradle"
     ],
     "locales": {
       "en": "./locales/ios/en.json",

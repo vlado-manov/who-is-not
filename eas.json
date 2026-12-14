@@ -31,12 +31,9 @@
         "EXPO_PUBLIC_DEMO_PURCHASES": "false",
         "EXPO_PUBLIC_API_BASE_URL": "https://who-is-not-backend-production.up.railway.app",
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "193352044983-goba5qprl5adbi7r0haphodn42qdo64n.apps.googleusercontent.com",
-        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "193352044983-a15n4eogtfr29t1h9gtair8hfdcdlqrd.apps.googleusercontent.com"
-      },
-      "android": {
-        "env": {
-          "ORG_GRADLE_PROJECT_reactNativeArchitectures": "armeabi-v7a,arm64-v8a"
-        }
+        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "193352044983-a15n4eogtfr29t1h9gtair8hfdcdlqrd.apps.googleusercontent.com",
+        "ORG_GRADLE_PROJECT_reactNativeArchitectures": "arm64-v8a",
+        "GRADLE_OPTS": "-Dorg.gradle.jvmargs=\"-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8\" -Dorg.gradle.parallel=false -Dorg.gradle.workers.max=2 -Dorg.gradle.daemon=false"
       }
     },
     "simulator": {
